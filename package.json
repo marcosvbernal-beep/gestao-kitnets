@@ -1,0 +1,50 @@
+{
+  "name": "gestao-kitnets",
+  "productName": "Gestao de Kitnets",
+  "version": "1.0.0",
+  "description": "Gestão de Kitnets",
+  "main": "main.js",
+  "author": "marcosvbernal-beep",
+  "license": "UNLICENSED",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/marcosvbernal-beep/gestao-kitnets.git"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis",
+    "release": "electron-builder --win nsis --publish always"
+  },
+  "build": {
+    "appId": "br.gestao.kitnets",
+    "productName": "Gestao de Kitnets",
+    "files": ["main.js", "preload.js", "index.html", "package.json"],
+    "win": {
+      "target": "nsis",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "marcosvbernal-beep",
+        "repo": "gestao-kitnets",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  }
+}
