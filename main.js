@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, clipboard, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, clipboard, Menu, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -72,6 +72,64 @@ ipcMain.on('db:save', (e, txt) => {
 ipcMain.on('open:data', () => { fs.mkdirSync(backupDir(), { recursive: true }); shell.openPath(dataDir()); });
 ipcMain.on('copy', (e, t) => clipboard.writeText(String(t)));
 
+
+// ---- documentos anexados (fotos e PDFs) ----
+const docsDir = () => path.join(dataDir(), 'documentos');
+function caminhoSeguro(rel) {
+  const base = docsDir();
+  const p = path.resolve(base, String(rel || ''));
+  return p.startsWith(base + path.sep) ? p : null;
+}
+ipcMain.handle('doc:add', async (e, { mid, nome, bytes }) => {
+  try {
+    const id = String(parseInt(mid, 10));
+    if (!/^\d+$/.test(id)) throw new Error('id');
+    const buf = Buffer.from(bytes);
+    if (buf.length > 40 * 1024 * 1024) throw new Error('grande');
+    const limpo = String(nome || 'arquivo').replace(/[^\p{L}\p{N}. _-]/gu, '_').slice(-80);
+    const dir = path.join(docsDir(), id);
+    fs.mkdirSync(dir, { recursive: true });
+    const arq = id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '-' + limpo;
+    fs.writeFileSync(path.join(docsDir(), arq), buf);
+    return { ok: true, arq, tam: buf.length };
+  } catch (err) { return { ok: false }; }
+});
+ipcMain.handle('doc:open', async (e, arq) => {
+  const p = caminhoSeguro(arq);
+  if (!p || !fs.existsSync(p)) return false;
+  return (await shell.openPath(p)) === '';
+});
+ipcMain.handle('doc:del', async (e, arq) => {
+  const p = caminhoSeguro(arq);
+  try { if (p && fs.existsSync(p)) fs.unlinkSync(p); return true; } catch (err) { return false; }
+});
+ipcMain.handle('doc:thumb', async (e, arq) => {
+  const p = caminhoSeguro(arq);
+  if (!p || !/\.(jpe?g|png|gif|bmp|webp)$/i.test(p) || !fs.existsSync(p)) return null;
+  try {
+    let img = nativeImage.createFromPath(p);
+    if (img.isEmpty()) return null;
+    if (img.getSize().width > 240) img = img.resize({ width: 240 });
+    return img.toDataURL();
+  } catch (err) { return null; }
+});
+
+// ---- PDF do contrato (imprime a janela no modo "contrato") ----
+ipcMain.handle('pdf:save', async (e, nome) => {
+  try {
+    const data = await win.webContents.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true });
+    const r = await dialog.showSaveDialog(win, {
+      title: 'Salvar contrato em PDF',
+      defaultPath: path.join(app.getPath('documents'), String(nome || 'Contrato').replace(/[\\/:*?"<>|]/g, '') + '.pdf'),
+      filters: [{ name: 'PDF', extensions: ['pdf'] }]
+    });
+    if (r.canceled || !r.filePath) return { ok: false, cancel: true };
+    fs.writeFileSync(r.filePath, data);
+    shell.showItemInFolder(r.filePath);
+    return { ok: true, path: r.filePath };
+  } catch (err) { return { ok: false }; }
+});
+
 // ---- caixas de dialogo nativas (evitam o bug de foco do alert() no Windows) ----
 ipcMain.on('dlg:alert', (e, m) => {
   dialog.showMessageBoxSync(win, { type: 'info', title: 'Gestão de Kitnets', message: String(m), buttons: ['OK'] });
@@ -128,7 +186,8 @@ function criarJanela() {
     if (/^https:\/\/(wa\.me|api\.whatsapp\.com|web\.whatsapp\.com)\//.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
-  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file://')) e.preventDefault(); });
+  // o programa nunca navega para outro lugar (evita abrir arquivos soltos na janela)
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
 }
 
 if (!app.requestSingleInstanceLock()) {
