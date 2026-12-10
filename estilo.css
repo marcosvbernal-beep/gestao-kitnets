@@ -71,3 +71,28 @@ details summary{cursor:pointer;font-weight:600;margin:12px 0}
  body.pc #modal .box>*:not(#contratoDoc){display:none!important}
  body.pc #contratoDoc{border:0;padding:0}
 }
+
+/* ---- v1.2: celular, sincronização, backup duplo ---- */
+.chip{font-size:12px;padding:4px 10px;border-radius:12px;background:#1e3a5f;color:#fff;cursor:pointer;white-space:nowrap}
+.chip.c-ok{background:#1b6b3d}.chip.c-warn{background:#8a5a00}.chip.c-bad{background:#a12020}.chip.c-off{background:#4a5a6e}
+code{background:#eef2f6;border-radius:4px;padding:1px 6px;word-break:break-all}code.big{font-size:18px;letter-spacing:2px;font-weight:700}
+.step{display:flex;gap:12px;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:12px}
+.stepn{flex:0 0 32px;height:32px;border-radius:50%;background:var(--pri);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+.stepn.ok{background:var(--ok)}
+.stepc{flex:1;min-width:0}.stepc ol{padding-left:20px}.stepc li{margin-bottom:6px}
+.pair{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.qr{width:210px;height:210px;border:1px solid var(--bd);border-radius:8px;background:#fff;display:flex;align-items:center;justify-content:center;padding:4px}
+button.bad.ghost{background:#fff;color:var(--bad);border:1px solid var(--bad)}
+@media(max-width:700px){
+ body{font-size:16px}
+ header{padding:8px 10px;gap:6px}
+ header h1{font-size:16px;margin:0 8px 0 0}
+ nav{flex-wrap:nowrap;overflow-x:auto;width:100%;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+ nav button{white-space:nowrap;padding:10px 12px}
+ main{padding:10px}
+ input,select,textarea{font-size:16px}
+ button{padding:10px 14px;min-height:42px}
+ .ov .box{width:96vw;max-width:96vw;max-height:92vh;overflow:auto}
+ .step{flex-direction:column}
+ .wrap{-webkit-overflow-scrolling:touch}
+}

@@ -1,4 +1,17 @@
 /* ---------- DOCUMENTOS (fotos e PDFs por morador, em abas) ---------- */
+// DOCAPI: no PC fala com o programa; no celular fala com o PC pela rede.
+const DOCAPI=window.api?{
+  add:(mid,nome,bytes)=>window.api.docAdd(mid,nome,bytes),
+  open:arq=>window.api.docOpen(arq),
+  del:arq=>window.api.docDel(arq),
+  thumb:arq=>window.api.docThumb(arq)
+}:(REMOTO?{
+  add:async(mid,nome,bytes)=>{const r=await fetch(syncUrl('/api/doc'),{method:'POST',headers:{'Authorization':'Bearer '+SY.codigo,'X-Mid':String(mid),'X-Nome':encodeURIComponent(nome)},body:bytes});if(!r.ok)throw new Error('doc');return r.json()},
+  open:async arq=>{window.open(syncUrl('/api/doc')+'?arq='+encodeURIComponent(arq)+'&t='+encodeURIComponent(SY.codigo),'_blank');return true},
+  del:async arq=>{const r=await fetch(syncUrl('/api/doc/del'),{method:'POST',headers:{'Authorization':'Bearer '+SY.codigo,'Content-Type':'application/json'},body:JSON.stringify({arq})});return r.ok},
+  thumb:async arq=>syncUrl('/api/doc')+'?arq='+encodeURIComponent(arq)+'&t='+encodeURIComponent(SY.codigo)
+}:null);
+function docDelFisico(arq){return DOCAPI?DOCAPI.del(arq):null}
 const DOCT = ['Contrato assinado', 'Contrato (minuta)', 'RG ou CNH', 'CPF', 'Comprovante de renda', 'Comprovante de residência', 'Documentos do fiador', 'Fotos da vistoria', 'Outros'];
 
 function docObrig(m) {
@@ -39,7 +52,7 @@ function docsView() {
   return `<h2>Documentos</h2>
  <div class="bar"><select onchange="S.docM=Number(this.value);render()">${lista.map(x => `<option value="${x.id}" ${x.id === m.id ? 'selected' : ''}>${esc(kn(x.kitnetId))} — ${esc(x.nome)}${x.ativo ? '' : ' (ex-morador)'}</option>`).join('')}</select>
  <button class="ghost" onclick="go('kitnet',${m.kitnetId})">Ver relatório da kitnet</button></div>
- ${!window.api ? '<div class="warn">Anexar arquivos funciona apenas no programa instalado no computador.</div>' : ''}
+ ${!DOCAPI ? '<div class="warn">Anexar arquivos funciona apenas no programa instalado no computador ou no celular ligado a ele.</div>' : ''}
  ${st.faltam.length ? `<div class="warn">📋 <b>Faltam:</b> ${esc(st.faltam.join(', '))}. <span class="mut">(abas marcadas com *)</span></div>` : '<div class="card" style="margin-bottom:12px">✅ <b>Todos os documentos essenciais foram anexados.</b></div>'}
  <div class="docs"><div class="dtabs">${abas}</div>
  <div class="dmain"><h3 style="margin-top:0">${esc(S.dtab)}</h3>
@@ -50,13 +63,13 @@ function docsView() {
 }
 
 async function anexar(files) {
-  if (!window.api) { alert('Anexar arquivos funciona apenas no programa instalado.'); return; }
+  if (!DOCAPI) { alert('Anexar arquivos funciona apenas no programa instalado.'); return; }
   const mid = S.docM, tipo = S.dtab; const falhas = [];
   for (const f of files) {
     if (f.size > 25 * 1024 * 1024) { falhas.push(f.name + ' (maior que 25 MB)'); continue; }
     if (!ehImg(f.name) && !/\.pdf$/i.test(f.name)) { falhas.push(f.name + ' (use foto ou PDF)'); continue; }
     try {
-      const r = await window.api.docAdd(mid, f.name, new Uint8Array(await f.arrayBuffer()));
+      const r = await DOCAPI.add(mid, f.name, new Uint8Array(await f.arrayBuffer()));
       if (r && r.ok) DB.docs.push({ id: uid(), moradorId: mid, tipo, nome: f.name, arq: r.arq, tam: r.tam, data: today() });
       else falhas.push(f.name);
     } catch (e) { falhas.push(f.name); }
@@ -66,19 +79,20 @@ async function anexar(files) {
 }
 function abrirArq(id) {
   const d = DB.docs.find(x => x.id == id); if (!d) return;
-  window.api.docOpen(d.arq).then(ok => { if (!ok) alert('Não encontrei o arquivo no computador. Ele pode ter sido movido ou apagado.'); });
+  if (!DOCAPI) return;
+  DOCAPI.open(d.arq).then(ok => { if (!ok) alert('Não encontrei o arquivo no computador. Ele pode ter sido movido ou apagado.'); }).catch(() => alert('Não consegui abrir. No celular, o computador precisa estar ligado e na mesma rede.'));
 }
 function moverDoc(id, tipo) { const d = DB.docs.find(x => x.id == id); if (!d || !DOCT.includes(tipo)) return; d.tipo = tipo; save(); render(); }
 async function excluirDoc(id) {
   const d = DB.docs.find(x => x.id == id); if (!d) return;
   if (!confirm('Excluir "' + d.nome + '" do computador? Isso não pode ser desfeito.')) return;
-  try { await window.api.docDel(d.arq); } catch (e) { /* segue */ }
+  try { await DOCAPI.del(d.arq); } catch (e) { /* segue */ }
   DB.docs = DB.docs.filter(x => x.id != id); save(); render();
 }
 function hidratarMiniaturas() {
-  if (!window.api) return;
+  if (!DOCAPI) return;
   document.querySelectorAll('img[data-arq]').forEach(async i => {
-    try { const u = await window.api.docThumb(i.dataset.arq); if (u) i.src = u; else i.replaceWith(document.createTextNode('🖼️')); } catch (e) { /* ignora */ }
+    try { const u = await DOCAPI.thumb(i.dataset.arq); if (u) i.src = u; else i.replaceWith(document.createTextNode('🖼️')); } catch (e) { /* ignora */ }
   });
 }
 // evita que soltar um arquivo fora da área de anexo abra o arquivo no lugar do programa
