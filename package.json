@@ -1,7 +1,7 @@
 {
   "name": "gestao-kitnets",
   "productName": "Gestao de Kitnets",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Gestão de Kitnets",
   "main": "main.js",
   "author": "marcosvbernal-beep",
@@ -21,6 +21,7 @@
     "productName": "Gestao de Kitnets",
     "files": [
       "main.js",
+      "servidor.js",
       "preload.js",
       "index.html",
       "estilo.css",
@@ -48,7 +49,8 @@
     ]
   },
   "dependencies": {
-    "electron-updater": "^6.3.9"
+    "electron-updater": "^6.3.9",
+    "qrcode": "^1.5.4"
   },
   "devDependencies": {
     "electron": "^33.2.0",
