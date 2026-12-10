@@ -1,4 +1,5 @@
 if(window.api){window.alert=m=>{window.api.alert(String(m))};window.confirm=m=>window.api.confirm(String(m))}
+const REMOTO=!window.api&&/^https?:$/.test(location.protocol);
 const KEY='gestao_kitnets_v1';
 const TPL={
  lembrete:'Olá, {nome}! Tudo bem? Passando para lembrar que o aluguel da {kitnet}, no valor de {valor}, vence em {vencimento}. Qualquer dúvida é só me chamar. Obrigado!',
@@ -10,8 +11,10 @@ function seed(){
 }
 function migrar(d){d.docs=d.docs||[];d.config=Object.assign({multa:10,multaRescisoria:3},d.config||{});d.templates=d.templates||{};if(!d.templates.lembrete)d.templates.lembrete=TPL.lembrete;if(!d.templates.cobranca)d.templates.cobranca=TPL.cobranca;if(!d.templates.contrato)d.templates.contrato=CONTRATO_TPL;d.seq=d.seq||1;return d}
 let DB=migrar((()=>{try{const raw=window.api?window.api.load():localStorage.getItem(KEY);const d=raw?JSON.parse(raw):null;if(d&&d.kitnets)return d}catch(e){}return seed()})());
-function save(){try{const s=JSON.stringify(DB);if(window.api){if(!window.api.save(s))throw new Error('save')}else localStorage.setItem(KEY,s)}catch(e){alert('Não consegui salvar os dados. Verifique o espaço livre no disco.')}}
-const uid=()=>DB.seq++;
+let SNAP=Merge.snapshot(DB);let externoStr=null;
+function save(){try{SNAP=Merge.marcar(DB,SNAP);const s=JSON.stringify(DB);if(window.api){const r=window.api.save(s);if(!r)throw new Error('save');if(typeof r==='string'){externoStr=r;aplicarExterno()}}else localStorage.setItem(KEY,s);if(typeof agendarSync==='function')agendarSync()}catch(e){alert('Não consegui salvar os dados. Verifique o espaço livre no disco.')}}
+function aplicarExterno(){if(!externoStr||document.getElementById('modal').innerHTML)return;try{const d=migrar(JSON.parse(externoStr));externoStr=null;DB=d;SNAP=Merge.snapshot(DB);render()}catch(e){externoStr=null}}
+function uid(){if(REMOTO){let n=0;try{n=parseInt(localStorage.getItem('gestao_seqm')||'0',10)}catch(e){}if(!n)n=1e9+Math.floor(Math.random()*900)*1e6;n++;try{localStorage.setItem('gestao_seqm',String(n))}catch(e){}return n}return DB.seq++}
 const S={view:'painel',kid:null,mes:'',status:'todos',kf:0,ano:'todos',ex:false,busca:''};
 S.mes=today().slice(0,7);
 
@@ -36,9 +39,9 @@ function kitOpts(geral){const o=DB.kitnets.map(k=>{const m=mAtivo(k.id);return [
 function go(v,kid){S.view=v;S.kid=kid||null;render();window.scrollTo(0,0)}
 function render(){
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view||(S.view==='kitnet'&&b.dataset.v==='kitnets')));
- const V={painel:painel,kitnets:kitnetsView,kitnet:()=>kitnetReport(S.kid),moradores:moradoresView,cobrancas:cobrancasView,despesas:despesasView,docs:docsView,contratos:contratosView,backup:backupView};
+ const V={painel:painel,kitnets:kitnetsView,kitnet:()=>kitnetReport(S.kid),moradores:moradoresView,cobrancas:cobrancasView,despesas:despesasView,docs:docsView,contratos:contratosView,backup:backupView,celular:celularView,sync:syncView};
  document.getElementById('app').innerHTML=V[S.view]();
- if(S.view==='docs')hidratarMiniaturas();
+ if(typeof aposRender==='function')aposRender();
 }
 
 /* ---------- formulários ---------- */
@@ -53,7 +56,7 @@ function openForm(title,fields,vals,onSave){
  document.getElementById('modal').innerHTML=`<div class="ov"><div class="box"><h3 style="margin-top:0">${title}</h3><div class="grid">${fields.map(f=>field(f,vals[f.k])).join('')}</div><div class="row end"><button class="ghost" onclick="closeM()">Cancelar</button><button onclick="_submit()">Salvar</button></div></div></div>`;
  window._submit=()=>{const o={};fields.forEach(f=>{let v=document.getElementById('f_'+f.k).value;if(f.t==='number')v=v===''?0:parseFloat(v);o[f.k]=v});if(onSave(o)!==false){closeM()}};
 }
-function closeM(){document.getElementById('modal').innerHTML='';render()}
+function closeM(){document.getElementById('modal').innerHTML='';aplicarExterno();render()}
 
 /* ---------- PAINEL ---------- */
 function painel(){
@@ -69,7 +72,7 @@ function painel(){
  const ctr=ativos.filter(m=>m.fim&&m.fim<=plus(60)).sort((a,b)=>a.fim.localeCompare(b.fim));
  const linhaC=c=>{const m=mById(c.moradorId);return `<tr><td>${esc(kn(c.kitnetId))}</td><td>${esc(m?m.nome:'')}</td><td>${esc(c.tipo)} ${esc(c.desc||'')}</td><td>${fmtD(c.venc)}</td><td class="r">${fmtM(c.valor)}</td></tr>`};
  return `<h2>Painel</h2>
- ${!window.api&&(bk===null||bk>7)?`<div class="warn">⚠️ ${bk===null?'Você ainda não fez nenhum backup.':'Seu último backup foi há '+bk+' dias.'} Vá em <b>Backup</b> e baixe uma cópia dos seus dados.</div>`:''}
+ ${!window.api&&!REMOTO&&(bk===null||bk>7)?`<div class="warn">⚠️ ${bk===null?'Você ainda não fez nenhum backup.':'Seu último backup foi há '+bk+' dias.'} Vá em <b>Backup</b> e baixe uma cópia dos seus dados.</div>`:''}
  <div class="cards">
   <div class="card"><div class="l">Kitnets ocupadas</div><div class="n">${ativos.length} / ${DB.kitnets.length}</div></div>
   <div class="card" style="cursor:pointer" onclick="go('docs')"><div class="l">Moradores com documentos faltando</div><div class="n ${ativos.filter(m=>docStatus(m).faltam.length).length?'amber':'green'}">${ativos.filter(m=>docStatus(m).faltam.length).length}</div></div>
@@ -171,7 +174,7 @@ function moradoresView(){
 function delMorador(id){
  if(DB.cobrancas.some(c=>c.moradorId==id)){alert('Esse morador tem cobranças no histórico, então não pode ser excluído. Mantenha como ex-morador.');return}
  const dd=DB.docs.filter(d=>d.moradorId==id);
- if(confirm('Excluir definitivamente'+(dd.length?' (e os '+dd.length+' documento(s) anexado(s))':'')+'?')){dd.forEach(d=>{try{window.api.docDel(d.arq)}catch(e){}});DB.docs=DB.docs.filter(d=>d.moradorId!=id);DB.moradores=DB.moradores.filter(m=>m.id!=id);save();render()}
+ if(confirm('Excluir definitivamente'+(dd.length?' (e os '+dd.length+' documento(s) anexado(s))':'')+'?')){dd.forEach(d=>{try{docDelFisico(d.arq)}catch(e){}});DB.docs=DB.docs.filter(d=>d.moradorId!=id);DB.moradores=DB.moradores.filter(m=>m.id!=id);save();render()}
 }
 
 /* ---------- COBRANÇAS ---------- */
@@ -240,10 +243,10 @@ function download(name,content,type){const a=document.createElement('a');a.href=
 function exportJSON(){DB.ultimoBackup=new Date().toISOString();save();download('backup-kitnets-'+today()+'.json',JSON.stringify(DB,null,1),'application/json');render()}
 function importJSON(inp){
  const f=inp.files[0];if(!f)return;const r=new FileReader();
- r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.kitnets)throw 0;if(confirm('Isso SUBSTITUI todos os dados atuais pelos do backup. Continuar?')){DB=migrar(d);save();alert('Backup restaurado.');render()}}catch(e){alert('Arquivo inválido.')}};
+ r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.kitnets)throw 0;if(confirm('Isso SUBSTITUI todos os dados atuais pelos do backup. Continuar?')){{const velho=SNAP;DB=migrar(d);SNAP=velho;save()}alert('Backup restaurado.');render()}}catch(e){alert('Arquivo inválido.')}};
  r.readAsText(f);
 }
-function csv(rows){return '﻿'+rows.map(r=>r.map(c=>'"'+String(c??'').replace(/"/g,'""')+'"').join(';')).join('\n')}
+function csv(rows){return '\ufeff'+rows.map(r=>r.map(c=>'"'+String(c??'').replace(/"/g,'""')+'"').join(';')).join('\n')}
 function exportCSV(){
  download('cobrancas-'+today()+'.csv',csv([['Kitnet','Morador','Competência','Tipo','Descrição','Vencimento','Valor','Pago em','Forma'],...DB.cobrancas.map(c=>[kn(c.kitnetId),(mById(c.moradorId)||{}).nome,c.comp,c.tipo,c.desc,fmtD(c.venc),c.valor,fmtD(c.pagoEm),c.forma])]),'text/csv');
  download('despesas-'+today()+'.csv',csv([['Onde','Categoria','Descrição','Fornecedor','Data','Valor','Pago em'],...DB.despesas.map(d=>[kn(d.kitnetId),d.categoria,d.desc,d.fornecedor,fmtD(d.venc),d.valor,fmtD(d.pagoEm)])]),'text/csv');
@@ -252,12 +255,13 @@ function backupViewApp(){
  return `<h2>Seus dados</h2>
  <div class="card"><b>✅ Tudo é salvo automaticamente</b> no seu computador a cada alteração, e o programa guarda uma cópia por dia (últimos 60 dias) na pasta de backups. Você não precisa fazer nada.</div>
  <div class="bar" style="margin-top:12px"><button onclick="window.api.openData()">📂 Abrir pasta dos dados e backups</button><button class="ghost" onclick="exportJSON()">⬇️ Baixar cópia dos dados (sem as fotos)</button><button class="ghost" onclick="exportCSV()">Exportar planilhas (CSV para Excel)</button></div>
+ <div id="bk-extra" style="margin-top:12px"></div>
  <p class="mut">Dica: de vez em quando copie a <b>pasta inteira</b> (botão acima) para um pendrive ou para o Google Drive. As <b>fotos e documentos anexados ficam na subpasta "documentos"</b>, e a cópia em JSON não as inclui. Assim, se o computador estragar ou for roubado, você não perde nada.</p>
  <h3>Restaurar de uma cópia</h3><p class="mut">Escolha o arquivo de backup (.json), inclusive os da pasta de backups.</p><input type="file" accept=".json" onchange="importJSON(this)">
  <h3>Aviso sobre dados pessoais (LGPD)</h3>
  <p class="mut">Este sistema guarda CPF, RG e telefones de terceiros. Mantenha o computador protegido por senha, não compartilhe os backups e use os dados apenas para a administração dos contratos. Para modelo de contrato, reajuste e cobrança de atrasados, consulte um advogado ou o sindicato dos proprietários.</p>`;
 }
-function backupView(){if(window.api)return backupViewApp();
+function backupView(){if(REMOTO)return backupViewRemoto();if(window.api)return backupViewApp();
  return `<h2>Backup dos dados</h2>
  <div class="warn">Seus dados ficam salvos <b>neste navegador deste computador</b>. Se você limpar os dados de navegação ou trocar de computador, eles somem. Baixe um backup toda semana e guarde em um pendrive ou no Google Drive.</div>
  <div class="bar"><button onclick="exportJSON()">⬇️ Baixar backup completo</button><button class="ghost" onclick="exportCSV()">Exportar planilhas (CSV para Excel)</button></div>
