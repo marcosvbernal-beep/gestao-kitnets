@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gestão de Kitnets</title>
 <link rel="stylesheet" href="estilo.css">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#12263f">
 </head>
 <body>
 <header class="noprint">
@@ -18,6 +20,7 @@
     <button data-v="despesas" onclick="go('despesas')">Despesas e consertos</button>
     <button data-v="contas" onclick="go('contas')">Contas do mês</button>
     <button data-v="docs" onclick="go('docs')">Documentos</button>
+    <button data-v="relatorio" onclick="go('relatorio')">Relatório</button>
     <button data-v="contratos" onclick="go('contratos')">Contratos</button>
     <button data-v="backup" onclick="go('backup')">Dados e backup</button>
     <button data-v="celular" id="nav-cel" style="display:none" onclick="go('celular')">📱 Celular</button>
@@ -33,6 +36,7 @@
 <script src="js/docs.js"></script>
 <script src="js/contratos.js"></script>
 <script src="js/contas.js"></script>
+<script src="js/extras.js"></script>
 <script src="js/sync.js"></script>
 <script src="js/pc.js"></script>
 <script>render();</script>

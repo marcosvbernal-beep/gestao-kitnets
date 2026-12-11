@@ -20,5 +20,11 @@ contextBridge.exposeInMainWorld('api', {
   srvNovoCodigo: () => ipcRenderer.invoke('srv:novoCodigo'),
   srvQr: (t) => ipcRenderer.invoke('srv:qr', t),
   abrirUrl: (u) => ipcRenderer.invoke('abrir:url', u),
+  travado: () => ipcRenderer.sendSync('senha:travado'),
+  destravar: (s) => ipcRenderer.invoke('senha:destravar', s),
+  senhaTem: () => ipcRenderer.invoke('senha:tem'),
+  senhaDefinir: (atual, nova) => ipcRenderer.invoke('senha:definir', { atual, nova }),
+  tsInfo: () => ipcRenderer.invoke('ts:info'),
+  tsHttps: (on) => ipcRenderer.invoke('ts:https', on),
   onExterno: (cb) => ipcRenderer.on('db:externo', (e, s) => cb(s))
 });
