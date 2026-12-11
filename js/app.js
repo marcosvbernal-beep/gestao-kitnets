@@ -9,7 +9,7 @@ function seed(){
  const k=[];for(let i=1;i<=16;i++)k.push({id:i,nome:'Kitnet '+i,valor:0,obs:''});
  return {kitnets:k,moradores:[],cobrancas:[],despesas:[],templates:{...TPL},ultimoBackup:null,seq:1};
 }
-function migrar(d){d.docs=d.docs||[];d.config=Object.assign({multa:10,multaRescisoria:3},d.config||{});d.templates=d.templates||{};if(!d.templates.lembrete)d.templates.lembrete=TPL.lembrete;if(!d.templates.cobranca)d.templates.cobranca=TPL.cobranca;if(!d.templates.contrato)d.templates.contrato=CONTRATO_TPL;d.seq=d.seq||1;return d}
+function migrar(d){d.docs=d.docs||[];d.tiposConta=d.tiposConta||[];d.contasMes=d.contasMes||[];d.config=Object.assign({multa:10,multaRescisoria:3},d.config||{});d.templates=d.templates||{};if(!d.templates.lembrete)d.templates.lembrete=TPL.lembrete;if(!d.templates.cobranca)d.templates.cobranca=TPL.cobranca;if(!d.templates.contrato)d.templates.contrato=CONTRATO_TPL;d.seq=d.seq||1;return d}
 let DB=migrar((()=>{try{const raw=window.api?window.api.load():localStorage.getItem(KEY);const d=raw?JSON.parse(raw):null;if(d&&d.kitnets)return d}catch(e){}return seed()})());
 let SNAP=Merge.snapshot(DB);let externoStr=null;
 function save(){try{SNAP=Merge.marcar(DB,SNAP);const s=JSON.stringify(DB);if(window.api){const r=window.api.save(s);if(!r)throw new Error('save');if(typeof r==='string'){externoStr=r;aplicarExterno()}}else localStorage.setItem(KEY,s);if(typeof agendarSync==='function')agendarSync()}catch(e){alert('Não consegui salvar os dados. Verifique o espaço livre no disco.')}}
@@ -39,7 +39,7 @@ function kitOpts(geral){const o=DB.kitnets.map(k=>{const m=mAtivo(k.id);return [
 function go(v,kid){S.view=v;S.kid=kid||null;render();window.scrollTo(0,0)}
 function render(){
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view||(S.view==='kitnet'&&b.dataset.v==='kitnets')));
- const V={painel:painel,kitnets:kitnetsView,kitnet:()=>kitnetReport(S.kid),moradores:moradoresView,cobrancas:cobrancasView,despesas:despesasView,docs:docsView,contratos:contratosView,backup:backupView,celular:celularView,sync:syncView};
+ const V={painel:painel,kitnets:kitnetsView,kitnet:()=>kitnetReport(S.kid),moradores:moradoresView,cobrancas:cobrancasView,despesas:despesasView,docs:docsView,contratos:contratosView,backup:backupView,contas:contasView,celular:celularView,sync:syncView};
  document.getElementById('app').innerHTML=V[S.view]();
  if(typeof aposRender==='function')aposRender();
 }
@@ -72,6 +72,7 @@ function painel(){
  const ctr=ativos.filter(m=>m.fim&&m.fim<=plus(60)).sort((a,b)=>a.fim.localeCompare(b.fim));
  const linhaC=c=>{const m=mById(c.moradorId);return `<tr><td>${esc(kn(c.kitnetId))}</td><td>${esc(m?m.nome:'')}</td><td>${esc(c.tipo)} ${esc(c.desc||'')}</td><td>${fmtD(c.venc)}</td><td class="r">${fmtM(c.valor)}</td></tr>`};
  return `<h2>Painel</h2>
+ ${typeof avisoContas==='function'?avisoContas():''}
  ${!window.api&&!REMOTO&&(bk===null||bk>7)?`<div class="warn">⚠️ ${bk===null?'Você ainda não fez nenhum backup.':'Seu último backup foi há '+bk+' dias.'} Vá em <b>Backup</b> e baixe uma cópia dos seus dados.</div>`:''}
  <div class="cards">
   <div class="card"><div class="l">Kitnets ocupadas</div><div class="n">${ativos.length} / ${DB.kitnets.length}</div></div>

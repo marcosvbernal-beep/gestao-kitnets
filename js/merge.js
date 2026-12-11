@@ -1,7 +1,7 @@
 /* Mescla os dados entre PC e celular.
    Usado no programa do PC, no servidor e no celular. Regra: vale a alteração mais recente de cada registro. */
 (function (g) {
-  var COLS = ['kitnets', 'moradores', 'cobrancas', 'despesas', 'docs'];
+  var COLS = ['kitnets', 'moradores', 'cobrancas', 'despesas', 'docs', 'tiposConta', 'contasMes'];
   var UNITS = ['config', 'templates'];
   var TTL = 90 * 864e5;
 
