@@ -1,5 +1,6 @@
 if(window.api){window.alert=m=>{window.api.alert(String(m))};window.confirm=m=>window.api.confirm(String(m))}
 const REMOTO=!window.api&&/^https?:$/.test(location.protocol);
+const TRAVADO=!!(window.api&&window.api.travado&&window.api.travado());
 const KEY='gestao_kitnets_v1';
 const TPL={
  lembrete:'Olá, {nome}! Tudo bem? Passando para lembrar que o aluguel da {kitnet}, no valor de {valor}, vence em {vencimento}. Qualquer dúvida é só me chamar. Obrigado!',
@@ -9,11 +10,11 @@ function seed(){
  const k=[];for(let i=1;i<=16;i++)k.push({id:i,nome:'Kitnet '+i,valor:0,obs:''});
  return {kitnets:k,moradores:[],cobrancas:[],despesas:[],templates:{...TPL},ultimoBackup:null,seq:1};
 }
-function migrar(d){d.docs=d.docs||[];d.tiposConta=d.tiposConta||[];d.contasMes=d.contasMes||[];d.config=Object.assign({multa:10,multaRescisoria:3},d.config||{});d.templates=d.templates||{};if(!d.templates.lembrete)d.templates.lembrete=TPL.lembrete;if(!d.templates.cobranca)d.templates.cobranca=TPL.cobranca;if(!d.templates.contrato)d.templates.contrato=CONTRATO_TPL;d.seq=d.seq||1;return d}
-let DB=migrar((()=>{try{const raw=window.api?window.api.load():localStorage.getItem(KEY);const d=raw?JSON.parse(raw):null;if(d&&d.kitnets)return d}catch(e){}return seed()})());
+function migrar(d){d.docs=d.docs||[];d.tiposConta=d.tiposConta||[];d.vistorias=d.vistorias||[];d.contasMes=d.contasMes||[];d.config=Object.assign({multa:10,multaRescisoria:3},d.config||{});d.templates=d.templates||{};if(!d.templates.lembrete)d.templates.lembrete=TPL.lembrete;if(!d.templates.cobranca)d.templates.cobranca=TPL.cobranca;if(!d.templates.contrato)d.templates.contrato=CONTRATO_TPL;d.seq=d.seq||1;return d}
+let DB=migrar((()=>{try{const raw=window.api?(TRAVADO?null:window.api.load()):localStorage.getItem(KEY);const d=raw?JSON.parse(raw):null;if(d&&d.kitnets)return d}catch(e){}return seed()})());
 let SNAP=Merge.snapshot(DB);let externoStr=null;
-function save(){try{SNAP=Merge.marcar(DB,SNAP);const s=JSON.stringify(DB);if(window.api){const r=window.api.save(s);if(!r)throw new Error('save');if(typeof r==='string'){externoStr=r;aplicarExterno()}}else localStorage.setItem(KEY,s);if(typeof agendarSync==='function')agendarSync()}catch(e){alert('Não consegui salvar os dados. Verifique o espaço livre no disco.')}}
-function aplicarExterno(){if(!externoStr||document.getElementById('modal').innerHTML)return;try{const d=migrar(JSON.parse(externoStr));externoStr=null;DB=d;SNAP=Merge.snapshot(DB);render()}catch(e){externoStr=null}}
+function save(){if(TRAVADO)return;try{SNAP=Merge.marcar(DB,SNAP);const s=JSON.stringify(DB);if(window.api){const r=window.api.save(s);if(!r)throw new Error('save');if(typeof r==='string'){externoStr=r;aplicarExterno()}}else localStorage.setItem(KEY,s);if(typeof agendarSync==='function')agendarSync()}catch(e){alert('Não consegui salvar os dados. Verifique o espaço livre no disco.')}}
+function aplicarExterno(){if(TRAVADO)return;if(!externoStr||document.getElementById('modal').innerHTML)return;try{const d=migrar(JSON.parse(externoStr));externoStr=null;DB=d;SNAP=Merge.snapshot(DB);render()}catch(e){externoStr=null}}
 function uid(){if(REMOTO){let n=0;try{n=parseInt(localStorage.getItem('gestao_seqm')||'0',10)}catch(e){}if(!n)n=1e9+Math.floor(Math.random()*900)*1e6;n++;try{localStorage.setItem('gestao_seqm',String(n))}catch(e){}return n}return DB.seq++}
 const S={view:'painel',kid:null,mes:'',status:'todos',kf:0,ano:'todos',ex:false,busca:''};
 S.mes=today().slice(0,7);
@@ -38,8 +39,9 @@ function kitOpts(geral){const o=DB.kitnets.map(k=>{const m=mAtivo(k.id);return [
 /* ---------- navegação ---------- */
 function go(v,kid){S.view=v;S.kid=kid||null;render();window.scrollTo(0,0)}
 function render(){
+ if(TRAVADO){document.body.classList.add('trav');document.getElementById('app').innerHTML=lockView();return}
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view||(S.view==='kitnet'&&b.dataset.v==='kitnets')));
- const V={painel:painel,kitnets:kitnetsView,kitnet:()=>kitnetReport(S.kid),moradores:moradoresView,cobrancas:cobrancasView,despesas:despesasView,docs:docsView,contratos:contratosView,backup:backupView,contas:contasView,celular:celularView,sync:syncView};
+ const V={painel:painel,kitnets:kitnetsView,kitnet:()=>kitnetReport(S.kid),moradores:moradoresView,cobrancas:cobrancasView,despesas:despesasView,docs:docsView,contratos:contratosView,backup:backupView,contas:contasView,relatorio:relatorioView,celular:celularView,sync:syncView};
  document.getElementById('app').innerHTML=V[S.view]();
  if(typeof aposRender==='function')aposRender();
 }
@@ -86,7 +88,8 @@ function painel(){
  <h3>Cobranças em atraso</h3>${atr.length?`<div class="wrap"><table><tr><th>Kitnet</th><th>Morador</th><th>Cobrança</th><th>Venceu</th><th class="r">Valor</th></tr>${atr.sort((a,b)=>a.venc.localeCompare(b.venc)).map(linhaC).join('')}</table></div>`:'<p class="mut">Nenhuma. 👏</p>'}
  <h3>Vencem nos próximos 7 dias</h3>${prox.length?`<div class="wrap"><table><tr><th>Kitnet</th><th>Morador</th><th>Cobrança</th><th>Vence</th><th class="r">Valor</th></tr>${prox.map(linhaC).join('')}</table></div>`:'<p class="mut">Nenhuma.</p>'}
  <h3>Contas e consertos a pagar (vencidos ou até 15 dias)</h3>${dAb.length?`<div class="wrap"><table><tr><th>Onde</th><th>Descrição</th><th>Vence</th><th class="r">Valor</th></tr>${dAb.map(d=>`<tr><td>${esc(kn(d.kitnetId))}</td><td>${esc(d.categoria)} — ${esc(d.desc)}</td><td class="${d.venc<t?'red':''}">${fmtD(d.venc)}</td><td class="r">${fmtM(d.valor)}</td></tr>`).join('')}</table></div>`:'<p class="mut">Nenhuma.</p>'}
- <h3>Contratos terminando em até 60 dias</h3>${ctr.length?`<div class="wrap"><table><tr><th>Kitnet</th><th>Morador</th><th>Fim do contrato</th></tr>${ctr.map(m=>`<tr><td>${esc(kn(m.kitnetId))}</td><td>${esc(m.nome)}</td><td class="${m.fim<t?'red':''}">${fmtD(m.fim)}</td></tr>`).join('')}</table></div>`:'<p class="mut">Nenhum.</p>'}`;
+ <h3>Contratos terminando em até 60 dias</h3>${ctr.length?`<div class="wrap"><table><tr><th>Kitnet</th><th>Morador</th><th>Fim do contrato</th><th></th></tr>${ctr.map(m=>`<tr><td>${esc(kn(m.kitnetId))}</td><td>${esc(m.nome)}</td><td class="${m.fim<t?'red':''}">${fmtD(m.fim)}</td><td><button class="sm" onclick="renovarForm(${m.id})">Renovar</button></td></tr>`).join('')}</table></div>`:'<p class="mut">Nenhum.</p>'}
+ ${typeof avisoReajustes==='function'?avisoReajustes():''}`;
 }
 
 /* ---------- KITNETS ---------- */
@@ -170,7 +173,7 @@ function moradoresView(){
  const list=DB.moradores.filter(m=>(S.ex||m.ativo)&&(!q||(m.nome+m.cpf+m.tel).toLowerCase().includes(q))).sort((a,b)=>a.kitnetId-b.kitnetId);
  return `<h2>Moradores</h2><div class="bar"><button onclick="formMorador()">+ Novo morador</button><input placeholder="Buscar nome, CPF, telefone" value="${esc(S.busca)}" onchange="S.busca=this.value;render()"><label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" style="width:auto" ${S.ex?'checked':''} onchange="S.ex=this.checked;render()">mostrar ex-moradores</label></div>
  <div class="wrap"><table><tr><th>Kitnet</th><th>Nome</th><th>CPF</th><th>WhatsApp</th><th class="r">Aluguel</th><th>Venc.</th><th>Contrato até</th><th>Documentos</th><th></th></tr>
- ${list.map(m=>`<tr><td>${esc(kn(m.kitnetId))}${m.ativo?'':' '+tag('vago').replace('vago','ex')}</td><td>${esc(m.nome)}</td><td>${esc(m.cpf)}</td><td>${esc(m.tel)}</td><td class="r">${fmtM(m.aluguel)}</td><td>${m.diaVenc}</td><td>${fmtD(m.fim)}</td><td>${docResumo(m)}</td><td style="white-space:nowrap"><button class="sm ghost" onclick="go('kitnet',${m.kitnetId})">Relatório</button> <button class="sm ghost" onclick="abrirDocs(${m.id})">📎 Docs</button> <button class="sm ghost" onclick="formMorador(${m.id})">Editar</button> ${m.ativo?`<button class="sm bad" onclick="encerrar(${m.id})">Encerrar</button>`:`<button class="sm bad" onclick="delMorador(${m.id})">Excluir</button>`}</td></tr>`).join('')||'<tr><td colspan="9" class="mut">Nenhum morador cadastrado.</td></tr>'}</table></div>`;
+ ${list.map(m=>`<tr><td>${esc(kn(m.kitnetId))}${m.ativo?'':' '+tag('vago').replace('vago','ex')}</td><td>${esc(m.nome)}</td><td>${esc(m.cpf)}</td><td>${esc(m.tel)}</td><td class="r">${fmtM(m.aluguel)}</td><td>${m.diaVenc}</td><td>${fmtD(m.fim)}</td><td>${docResumo(m)}</td><td style="white-space:nowrap"><button class="sm ghost" onclick="go('kitnet',${m.kitnetId})">Relatório</button> <button class="sm ghost" onclick="abrirDocs(${m.id})">📎 Docs</button> <button class="sm ghost" onclick="vistoriaLista(${m.id})">📋 Vistoria</button>${m.ativo?` <button class="sm ghost" onclick="reajusteForm(${m.id})">📈 Reajuste</button>`:''} <button class="sm ghost" onclick="formMorador(${m.id})">Editar</button> ${m.ativo?`<button class="sm bad" onclick="encerrar(${m.id})">Encerrar</button>`:`<button class="sm bad" onclick="delMorador(${m.id})">Excluir</button>`}</td></tr>`).join('')||'<tr><td colspan="9" class="mut">Nenhum morador cadastrado.</td></tr>'}</table></div>`;
 }
 function delMorador(id){
  if(DB.cobrancas.some(c=>c.moradorId==id)){alert('Esse morador tem cobranças no histórico, então não pode ser excluído. Mantenha como ex-morador.');return}
@@ -183,7 +186,7 @@ function tabCob(cs,withK){
  if(!cs.length)return '<p class="mut">Nenhuma cobrança.</p>';
  return `<div class="wrap"><table><tr>${withK?'<th>Kitnet</th><th>Morador</th>':''}<th>Competência</th><th>Descrição</th><th>Vence</th><th class="r">Valor</th><th>Situação</th><th class="noprint"></th></tr>
  ${cs.map(c=>{const m=mById(c.moradorId);const s=stCob(c);return `<tr>${withK?`<td>${esc(kn(c.kitnetId))}</td><td>${esc(m?m.nome:'')}</td>`:''}<td>${nomeMes(c.comp)}</td><td>${esc(c.tipo)} ${esc(c.desc||'')}</td><td>${fmtD(c.venc)}</td><td class="r">${fmtM(c.valor)}</td><td>${tag(s)}${c.pagoEm?`<div class="mut">${fmtD(c.pagoEm)} ${esc(c.forma||'')}</div>`:''}</td>
- <td class="noprint" style="white-space:nowrap">${c.pagoEm?`<button class="sm ghost" onclick="reabrir('c',${c.id})">Reabrir</button>`:`<button class="sm ok" onclick="pagar('c',${c.id})">Pagar</button> <button class="sm wa" onclick="previewMsg(${c.moradorId},'${s==='atrasado'?'cobranca':'lembrete'}')">WhatsApp</button>`} <button class="sm ghost" onclick="formCobranca(${c.id})">Editar</button> <button class="sm bad" onclick="del('c',${c.id})">×</button></td></tr>`}).join('')}</table></div>`;
+ <td class="noprint" style="white-space:nowrap">${c.pagoEm?`<button class="sm ghost" onclick="recibo(${c.id})">Recibo</button> <button class="sm ghost" onclick="reabrir('c',${c.id})">Reabrir</button>`:`<button class="sm ok" onclick="pagar('c',${c.id})">Pagar</button> <button class="sm wa" onclick="previewMsg(${c.moradorId},'${s==='atrasado'?'cobranca':'lembrete'}')">WhatsApp</button>`} <button class="sm ghost" onclick="formCobranca(${c.id})">Editar</button> <button class="sm bad" onclick="del('c',${c.id})">×</button></td></tr>`}).join('')}</table></div>`;
 }
 function gerarAlugueis(){
  const mes=S.mes||today().slice(0,7);let n=0;
@@ -257,6 +260,7 @@ function backupViewApp(){
  <div class="card"><b>✅ Tudo é salvo automaticamente</b> no seu computador a cada alteração, e o programa guarda uma cópia por dia (últimos 60 dias) na pasta de backups. Você não precisa fazer nada.</div>
  <div class="bar" style="margin-top:12px"><button onclick="window.api.openData()">📂 Abrir pasta dos dados e backups</button><button class="ghost" onclick="exportJSON()">⬇️ Baixar cópia dos dados (sem as fotos)</button><button class="ghost" onclick="exportCSV()">Exportar planilhas (CSV para Excel)</button></div>
  <div id="bk-extra" style="margin-top:12px"></div>
+ <div id="bk-senha" style="margin-top:12px"></div>
  <p class="mut">Dica: de vez em quando copie a <b>pasta inteira</b> (botão acima) para um pendrive ou para o Google Drive. As <b>fotos e documentos anexados ficam na subpasta "documentos"</b>, e a cópia em JSON não as inclui. Assim, se o computador estragar ou for roubado, você não perde nada.</p>
  <h3>Restaurar de uma cópia</h3><p class="mut">Escolha o arquivo de backup (.json), inclusive os da pasta de backups.</p><input type="file" accept=".json" onchange="importJSON(this)">
  <h3>Aviso sobre dados pessoais (LGPD)</h3>
