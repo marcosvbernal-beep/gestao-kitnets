@@ -2,9 +2,12 @@ const { app, BrowserWindow, ipcMain, shell, dialog, clipboard, Menu, nativeImage
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const { execFile } = require('child_process');
 const crypto = require('crypto');
+const Seg = require('./seguranca.js');
 const Merge = require('./js/merge.js');
 const Servidor = require('./servidor.js');
+const { cfg, salvarCfg, travado, codigo, trocarCodigo } = Seg.criar({ app, ipcMain, dataDir: () => app.getPath('userData') });
 let QRCode = null;
 try { QRCode = require('qrcode'); } catch (e) { /* sem QR: o programa mostra so o endereco */ }
 
@@ -46,23 +49,6 @@ function podarBackups() {
   } catch (e) { /* ignora */ }
 }
 
-// ---- configuracao (servidor do celular e backup extra) ----
-const cfgFile = () => path.join(dataDir(), 'config.json');
-const ALFA = [...Array(26).keys()].map(i => String.fromCharCode(65 + i)).filter(c => c !== 'I' && c !== 'O').concat([2, 3, 4, 5, 6, 7, 8, 9].map(String)).join('');
-function novoToken() { let t = ''; for (let i = 0; i < 8; i++) t += ALFA[crypto.randomInt(ALFA.length)]; return t; }
-let CFG = null;
-function cfg() {
-  if (CFG) return CFG;
-  let c = {};
-  try { c = JSON.parse(fs.readFileSync(cfgFile(), 'utf8')) || {}; } catch (e) { /* primeira vez */ }
-  CFG = Object.assign({ servidorAtivo: false, porta: 8765, token: '', backupExtra: '', ultimoEspelho: '', erroEspelho: '', ultimaSyncCel: '' }, c);
-  if (!/^[A-Z0-9]{8}$/.test(CFG.token)) { CFG.token = novoToken(); salvarCfg(); }
-  return CFG;
-}
-function salvarCfg() {
-  try { fs.mkdirSync(dataDir(), { recursive: true }); fs.writeFileSync(cfgFile(), JSON.stringify(CFG, null, 1), 'utf8'); } catch (e) { /* ignora */ }
-}
-const fmtToken = t => t.slice(0, 4) + '-' + t.slice(4);
 
 function lerDbArquivo() {
   try { const t = fs.readFileSync(dataFile(), 'utf8'); if (valido(t)) return JSON.parse(t); } catch (e) { /* sem arquivo */ }
@@ -80,8 +66,10 @@ function gravarDb(txt) {
   agendarEspelho();
 }
 
+
 // ---- dados ----
 ipcMain.on('db:load', (e) => {
+  if (travado()) { e.returnValue = null; return; }
   let txt = null;
   try { txt = fs.readFileSync(dataFile(), 'utf8'); } catch (x) { /* primeira execucao */ }
   if (txt && !valido(txt)) {
@@ -93,6 +81,7 @@ ipcMain.on('db:load', (e) => {
 });
 
 ipcMain.on('db:save', (e, txt) => {
+  if (travado()) { e.returnValue = false; return; }
   try {
     if (!valido(txt)) throw new Error('dados invalidos');
     const doArq = lerDbArquivo();
@@ -116,11 +105,11 @@ function sincronizarCelular(dbCel) {
   else {
     const info = Merge.mergeInfo(doArq, dbCel);
     out = info.db;
-    if (!info.difereDeA) { CFG.ultimaSyncCel = new Date().toISOString(); salvarCfg(); avisarTela(); return out; }
+    if (!info.difereDeA) { cfg().ultimaSyncCel = new Date().toISOString(); salvarCfg(); avisarTela(); return out; }
   }
   const txt = JSON.stringify(out);
   gravarDb(txt);
-  CFG.ultimaSyncCel = new Date().toISOString(); salvarCfg();
+  cfg().ultimaSyncCel = new Date().toISOString(); salvarCfg();
   avisarTela(txt);
   return out;
 }
@@ -215,10 +204,10 @@ function espelhar() {
       while (lista.length > 60) fs.unlinkSync(path.join(bd, lista.shift()));
     }
     if (fs.existsSync(docsDir())) fs.cpSync(docsDir(), path.join(dest, 'documentos'), { recursive: true, force: false });
-    CFG.ultimoEspelho = new Date().toISOString();
-    CFG.erroEspelho = '';
+    cfg().ultimoEspelho = new Date().toISOString();
+    cfg().erroEspelho = '';
   } catch (err) {
-    CFG.erroEspelho = String((err && err.message) || err);
+    cfg().erroEspelho = String((err && err.message) || err);
   }
   salvarCfg();
 }
@@ -247,11 +236,11 @@ ipcMain.handle('bk:escolher', async (e, sugestao) => {
     cfg().backupExtra = dest;
     salvarCfg();
     espelhar();
-    return { ok: !CFG.erroEspelho, erro: CFG.erroEspelho };
+    return { ok: !cfg().erroEspelho, erro: cfg().erroEspelho };
   } catch (err) { return { ok: false, erro: String((err && err.message) || err) }; }
 });
-ipcMain.handle('bk:remover', async () => { cfg().backupExtra = ''; CFG.erroEspelho = ''; salvarCfg(); return true; });
-ipcMain.handle('bk:agora', async () => { clearTimeout(timerEspelho); espelhar(); return { ok: !CFG.erroEspelho, erro: CFG.erroEspelho }; });
+ipcMain.handle('bk:remover', async () => { cfg().backupExtra = ''; cfg().erroEspelho = ''; salvarCfg(); return true; });
+ipcMain.handle('bk:agora', async () => { clearTimeout(timerEspelho); espelhar(); return { ok: !cfg().erroEspelho, erro: cfg().erroEspelho }; });
 
 // ---- servidor do celular ----
 let srv = null;
@@ -274,7 +263,7 @@ function ligarServidor() {
     porta: Number(cfg().porta) || 8765,
     raiz: __dirname,
     versao: app.getVersion(),
-    getToken: () => cfg().token,
+    getToken: () => codigo(),
     sync: sincronizarCelular,
     salvarDoc: guardarDoc,
     caminhoDoc: caminhoSeguro,
@@ -295,7 +284,7 @@ ipcMain.handle('cfg:info', async () => {
   const c = cfg();
   return {
     versao: app.getVersion(), servidorAtivo: !!c.servidorAtivo, servidorOn: !!(srv && srv.listening), erroServidor,
-    porta: c.porta, token: fmtToken(c.token), ips: ips(), backupExtra: c.backupExtra, drives: drivesSugeridos(),
+    porta: c.porta, token: codigo(true), ips: ips(), backupExtra: c.backupExtra, drives: drivesSugeridos(),
     ultimoEspelho: c.ultimoEspelho, erroEspelho: c.erroEspelho, ultimaSyncCel: c.ultimaSyncCel
   };
 });
@@ -305,12 +294,35 @@ ipcMain.handle('srv:ligar', async (e, on) => {
   await new Promise(r => setTimeout(r, 300)); // da tempo de detectar porta ocupada
   return { ok: !on || !!(srv && srv.listening), erro: erroServidor };
 });
-ipcMain.handle('srv:novoCodigo', async () => { cfg().token = novoToken(); salvarCfg(); return fmtToken(CFG.token); });
+function tsExe() {
+  const cands = process.platform === 'win32' ? ['C:\\Program Files\\Tailscale\\tailscale.exe', 'C:\\Program Files (x86)\\Tailscale\\tailscale.exe'] : ['/usr/bin/tailscale', '/usr/local/bin/tailscale', '/Applications/Tailscale.app/Contents/MacOS/Tailscale'];
+  for (const c of cands) { try { if (fs.existsSync(c)) return c; } catch (e) { /* segue */ } }
+  return 'tailscale';
+}
+function tsRun(args) {
+  return new Promise(resolve => execFile(tsExe(), args, { timeout: 20000, windowsHide: true }, (err, out, serr) => resolve({ err, out: String(out || ''), serr: String(serr || '') })));
+}
+async function tsDns() {
+  const r = await tsRun(['status', '--json']);
+  if (r.err) return '';
+  try { const j = JSON.parse(r.out); return String((j.Self && j.Self.DNSName) || '').replace(/\.$/, ''); } catch (e) { return ''; }
+}
+ipcMain.handle('ts:info', async () => ({ dns: await tsDns(), https: !!cfg().tsHttps }));
+ipcMain.handle('ts:https', async (e, on) => {
+  const dns = await tsDns();
+  if (!dns) return { ok: false, erro: 'Não encontrei o Tailscale ligado neste PC. Abra o Tailscale, entre na conta e tente de novo.' };
+  const r = on ? await tsRun(['serve', '--bg', String(Number(cfg().porta) || 8765)]) : await tsRun(['serve', 'reset']);
+  const txt = (r.out + '\n' + r.serr).trim();
+  if (r.err && on) return { ok: false, erro: txt || 'O Tailscale não aceitou o comando.', dns };
+  cfg().tsHttps = !!on; salvarCfg();
+  return { ok: true, dns, saida: txt };
+});
+ipcMain.handle('srv:novoCodigo', async () => trocarCodigo());
 ipcMain.handle('srv:qr', async (e, texto) => {
   if (!QRCode) return null;
   try { return await QRCode.toDataURL(String(texto), { margin: 1, width: 260 }); } catch (err) { return null; }
 });
-const HOSTS_OK = ['tailscale.com', 'play.google.com', 'www.google.com', 'google.com', 'drive.google.com', 'support.google.com'];
+const HOSTS_OK = ['tailscale.com', 'login.tailscale.com', 'play.google.com', 'www.google.com', 'google.com', 'drive.google.com', 'support.google.com'];
 ipcMain.handle('abrir:url', async (e, u) => {
   try {
     const x = new URL(String(u));

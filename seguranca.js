@@ -50,6 +50,8 @@ function criar({ app, ipcMain, dataDir }) {
     destravado = true; salvarCfg();
     return { ok: true, tem: !!c.senhaHash };
   });
-  return { cfg, salvarCfg, fmtToken, novoToken, travado };
+  const codigo = fmt => fmt ? fmtToken(cfg().token) : cfg().token;
+  const trocarCodigo = () => { cfg().token = novoToken(); salvarCfg(); return fmtToken(cfg().token); };
+  return { cfg, salvarCfg, travado, codigo, trocarCodigo };
 }
 module.exports = { criar };
