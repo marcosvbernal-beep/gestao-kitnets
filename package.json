@@ -1,7 +1,7 @@
 {
   "name": "gestao-kitnets",
   "productName": "Gestao de Kitnets",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Gestão de Kitnets",
   "main": "main.js",
   "author": "marcosvbernal-beep",

@@ -61,12 +61,11 @@ function cobrancasView() {
  <h3 style="margin-top:6px">Quem deve ou vai vencer</h3>
  <div class="bar">
   <select onchange="S.df=this.value;render()"><option value="todos" ${S.df === 'todos' ? 'selected' : ''}>Todos com valor em aberto</option><option value="atrasado" ${S.df === 'atrasado' ? 'selected' : ''}>Só os atrasados</option><option value="semana" ${S.df === 'semana' ? 'selected' : ''}>Atrasados + vencem em 7 dias</option></select>
-  <button onclick="gerarAlugueis()">⚡ Gerar aluguéis do mês</button><button class="ghost" onclick="formCobranca()">+ Cobrança avulsa</button>
+  <button class="ghost" onclick="formCobranca()">+ Cobrança avulsa</button><button class="ghost" onclick="go('painel')">Fechar o mês (gerar cobranças)</button>
  </div>
  <div class="wrap"><table><tr><th>Kitnet</th><th>Morador</th><th>Em aberto</th><th>Situação</th><th class="r">Total</th><th>Última msg</th><th>Enviar mensagem</th></tr>
- ${linhas || '<tr><td colspan="7" class="mut">Ninguém com pendência neste filtro. Se o mês começou, use "Gerar aluguéis do mês".</td></tr>'}</table></div>
+ ${linhas || '<tr><td colspan="7" class="mut">Ninguém com pendência neste filtro. Para gerar as cobranças do mês, use o painel inicial.</td></tr>'}</table></div>
  <p class="mut">Clique em <b>Lembrar</b> ou <b>Cobrar</b>: a mensagem abre já preenchida com os dados do morador. Você revisa e o WhatsApp abre para enviar.</p>
- ${editorMensagens()}
  <h3>Todos os lançamentos</h3>
  <div class="bar">
   <input type="month" value="${S.mes}" onchange="S.mes=this.value;render()">
