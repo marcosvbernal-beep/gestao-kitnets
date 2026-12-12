@@ -1,7 +1,7 @@
 /* Guarda o programa no celular para abrir sem o PC (só funciona em endereço https). Não guarda dados, só o código da tela. */
 const CACHE = 'gk-shell-v1';
 const ARQS = ['./', 'index.html', 'estilo.css', 'manifest.json', 'icone-192.png', 'icone-512.png',
-  'js/merge.js', 'js/modelo.js', 'js/app.js', 'js/cobrancas.js', 'js/docs.js', 'js/contratos.js', 'js/contas.js', 'js/extras.js', 'js/sync.js', 'js/pc.js'];
+  'js/merge.js', 'js/modelo.js', 'js/app.js', 'js/cobrancas.js', 'js/docs.js', 'js/contratos.js', 'js/contas.js', 'js/extras.js', 'js/mes.js', 'js/sync.js', 'js/pc.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
