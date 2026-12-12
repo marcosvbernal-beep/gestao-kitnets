@@ -47,9 +47,9 @@ function cmValor(t, r) {
 }
 
 /* ----- gerar o mês ----- */
-function cmGerar() {
+function cmGerar(quieto) {
   const mes = S.cmes; let n = 0, f = 0;
-  if (!tiposAtivos().length) { alert('Crie primeiro os tipos de conta (botão "Configurar tipos de conta").'); return; }
+  if (!tiposAtivos().length) { if (!quieto) alert('Crie primeiro os tipos de conta em Configurações.'); return; }
   tiposAtivos().forEach(t => {
     cmKitnets(t).forEach(k => {
       if (DB.contasMes.some(r => r.tipoId == t.id && r.mes === mes && r.kitnetId == k.id)) return;
@@ -61,6 +61,7 @@ function cmGerar() {
   // valor fixo já lança direto
   tiposAtivos().filter(t => t.modo === 'fixo').forEach(t => cmRows(t.id, mes).filter(r => r.kitnetId != 0 && !r.cobId).forEach(r => { if (cmLancarRow(t, r, true)) f++; }));
   save();
+  if (quieto) return;
   alert(n ? n + ' linha(s) criada(s) para ' + nomeMes(mes) + (f ? ' (' + f + ' de valor fixo já lançada(s) como cobrança)' : '') + '.' : 'Tudo de ' + nomeMes(mes) + ' já estava gerado.');
   render();
 }
@@ -77,8 +78,7 @@ function cmLancarRow(t, r, quieto) {
   if (!quieto) save();
   return true;
 }
-function cmLancar(tid) {
-  const t = DB.tiposConta.find(x => x.id == tid); if (!t) return;
+function cmLancarTipo(t) {
   let n = 0, falta = 0;
   cmRows(t.id, S.cmes).filter(r => r.kitnetId != 0 && !r.cobId).forEach(r => { if (cmLancarRow(t, r, true)) n++; else falta++; });
   const tot = cmTotalRow(t.id, S.cmes);
@@ -86,9 +86,15 @@ function cmLancar(tid) {
     const d = { id: uid(), kitnetId: 0, categoria: t.nome, desc: 'Conta de ' + nomeMes(S.cmes), fornecedor: '', valor: Number(tot.valor), venc: dueDate(S.cmes, t.diaConta || t.dia), pagoEm: '', tipoId: t.id };
     DB.despesas.push(d); tot.despId = d.id;
   }
+  return { n, falta };
+}
+function cmLancarTudo() {
+  let n = 0;
+  tiposAtivos().forEach(t => { n += cmLancarTipo(t).n; });
   save();
-  alert(n ? n + ' cobrança(s) de ' + t.nome + ' lançada(s). Já aparecem em "Cobranças e mensagens".' + (falta ? '\n' + falta + ' ainda sem valor.' : '') : 'Nada para lançar: preencha os valores primeiro.');
-  render();
+  const st = statusMes(S.cmes);
+  if (st.falta.length) { alert((n ? n + ' cobrança(s) lançada(s).\n\n' : '') + 'Ainda falta:\n• ' + st.falta.join('\n• ')); render(); return; }
+  render(); posFechamento(S.cmes);
 }
 function cmDesfazer(rid) {
   const r = DB.contasMes.find(x => x.id == rid); if (!r || !r.cobId) return;
@@ -134,26 +140,16 @@ function cmBloco(t) {
   }).join('');
   const th = t.modo === 'leitura' ? '<th>Leitura anterior</th><th>Leitura atual</th>' : (t.modo === 'manual' ? '<th colspan="2">Valor do mês</th>' : (t.modo === 'rateio' && t.divisao === 'consumo' ? '<th colspan="2">Consumo</th>' : '<th colspan="2"></th>'));
   return `<div class="card" style="margin-bottom:12px">${cab}${topo}<div class="wrap"><table><tr><th>Kitnet</th><th>Morador</th>${th}<th class="r">Valor</th><th>Situação</th></tr>${linhas}</table></div>
-  <div class="bar" style="margin-top:8px">${prox.length ? `<button onclick="cmLancar(${t.id})">✅ Lançar como cobrança (${prox.length})</button><button class="ghost" onclick="cmApagarMes(${t.id})">Apagar linhas pendentes</button>` : '<span class="mut">Tudo lançado. Veja em "Cobranças e mensagens".</span>'}</div></div>`;
+  <div class="bar" style="margin-top:8px">${prox.length ? `<button class="ghost" onclick="cmApagarMes(${t.id})">Apagar linhas pendentes</button>` : '<span class="mut">✅ Tudo lançado.</span>'}</div></div>`;
 }
 function contasView() {
-  const ts = tiposAtivos();
-  return `<h2>Contas do mês</h2>
- <div class="bar"><label>Mês <input type="month" value="${S.cmes}" onchange="S.cmes=this.value||S.cmes;render()"></label>
-  <button onclick="cmGerar()">⚙️ Gerar o mês</button><button class="ghost" onclick="cmTipos()">Configurar tipos de conta</button></div>
- <p class="mut">Cada tipo de conta funciona como você configurou. O valor fixo é lançado sozinho; os outros ficam aguardando você preencher. Depois é só clicar em "Lançar como cobrança".</p>
- ${ts.length ? ts.map(cmBloco).join('') : '<div class="warn">Você ainda não criou nenhum tipo de conta. Clique em <b>Configurar tipos de conta</b> (há um botão com sugestões prontas).</div>'}`;
-}
-function avisoContas() {
-  const ts = tiposAtivos(); if (!ts.length) return '';
-  const mes = today().slice(0, 7); let faltaGerar = 0, aguard = 0;
-  ts.forEach(t => {
-    const rows = cmRows(t.id, mes).filter(r => r.kitnetId != 0);
-    if (!rows.length) faltaGerar++;
-    aguard += rows.filter(r => !r.cobId).length;
-  });
-  if (!faltaGerar && !aguard) return '';
-  return `<div class="warn" style="cursor:pointer" onclick="S.cmes='${mes}';go('contas')">🧾 <b>Contas de ${nomeMes(mes)}:</b> ${faltaGerar ? faltaGerar + ' tipo(s) ainda não gerado(s). ' : ''}${aguard ? aguard + ' linha(s) aguardando valor/lançamento. ' : ''}Clique para abrir.</div>`;
+  const mes = S.cmes, st = statusMes(mes), ts = tiposAtivos();
+  const resumo = st.ok.map(x => `<div>✅ ${esc(x)}</div>`).concat(st.falta.map(x => `<div>⬜ ${esc(x)}</div>`)).join('');
+  return `<h2>Fechar o mês — ${esc(nomeMesExt(mes))}</h2>
+ <div class="bar"><label>Mês <input type="month" value="${mes}" onchange="S.cmes=this.value||S.cmes;render()"></label><button class="ghost" onclick="go('config')">⚙️ Configurar contas</button></div>
+ <div class="card" style="margin-bottom:12px"><b>${st.fechado ? '✅ Mês fechado' : 'O que falta'}</b><div class="mesl">${resumo || '<span class="mut">Nada ainda.</span>'}</div>
+  <div class="bar" style="margin-top:8px">${!st.temAlgo ? `<button class="mesbtn" onclick="fecharMes('${mes}')">▶ Gerar o mês</button>` : (st.fechado ? `<button class="wa" onclick="posFechamento('${mes}')">📲 Avisar moradores</button>` : '<button class="mesbtn" onclick="cmLancarTudo()">✅ Lançar tudo</button>')}</div></div>
+ ${st.temAlgo ? '<p class="mut">Preencha o que estiver aguardando abaixo e clique em <b>Lançar tudo</b>. As contas de valor fixo e os aluguéis já foram criados.</p>' + ts.map(cmBloco).join('') : ''}`;
 }
 
 /* ----- configurar tipos ----- */

@@ -97,3 +97,14 @@ button.bad.ghost{background:#fff;color:var(--bad);border:1px solid var(--bad)}
  .step{flex-direction:column}
  .wrap{-webkit-overflow-scrolling:touch}
 }
+
+/* ---- v1.5: fechamento do mês e painel ---- */
+.mescard{border:2px solid var(--bd);background:var(--card);border-radius:12px;padding:16px;margin-bottom:12px}
+.mescard.okc{border-color:var(--ok);background:#f2faf5}.mescard.warnc{border-color:#e0a000;background:#fff9e8}.mescard.badc{border-color:var(--bad);background:#fdf1f1}
+.mesh{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.mest{font-size:22px;font-weight:700;text-transform:capitalize}.mesq{color:var(--mut);margin-top:2px}
+.mesl{margin-top:10px;line-height:1.7}
+button.mesbtn{font-size:17px;padding:14px 22px;font-weight:700;background:var(--pri);color:#fff;border:0;border-radius:10px}
+button.mesbtn.ghost{background:#fff;color:var(--ok);border:2px solid var(--ok)}
+.hojec{margin-bottom:12px}.hj{padding:7px 4px;border-top:1px solid var(--bd);cursor:pointer}.hj:first-of-type{margin-top:8px}.hj:hover{background:#f4f8fc}
+@media(max-width:700px){button.mesbtn{width:100%}}
