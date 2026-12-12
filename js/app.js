@@ -10,7 +10,7 @@ function seed(){
  const k=[];for(let i=1;i<=16;i++)k.push({id:i,nome:'Kitnet '+i,valor:0,obs:''});
  return {kitnets:k,moradores:[],cobrancas:[],despesas:[],templates:{...TPL},ultimoBackup:null,seq:1};
 }
-function migrar(d){d.docs=d.docs||[];d.tiposConta=d.tiposConta||[];d.vistorias=d.vistorias||[];d.contasMes=d.contasMes||[];d.config=Object.assign({multa:10,multaRescisoria:3},d.config||{});d.templates=d.templates||{};if(!d.templates.lembrete)d.templates.lembrete=TPL.lembrete;if(!d.templates.cobranca)d.templates.cobranca=TPL.cobranca;if(!d.templates.contrato)d.templates.contrato=CONTRATO_TPL;d.seq=d.seq||1;return d}
+function migrar(d){d.docs=d.docs||[];d.tiposConta=d.tiposConta||[];d.vistorias=d.vistorias||[];d.contasMes=d.contasMes||[];d.config=Object.assign({multa:10,multaRescisoria:3,diaFechar:25,diasAviso:3,envioZap:'um'},d.config||{});d.templates=d.templates||{};if(!d.templates.lembrete)d.templates.lembrete=TPL.lembrete;if(!d.templates.cobranca)d.templates.cobranca=TPL.cobranca;if(!d.templates.contrato)d.templates.contrato=CONTRATO_TPL;d.seq=d.seq||1;return d}
 let DB=migrar((()=>{try{const raw=window.api?(TRAVADO?null:window.api.load()):localStorage.getItem(KEY);const d=raw?JSON.parse(raw):null;if(d&&d.kitnets)return d}catch(e){}return seed()})());
 let SNAP=Merge.snapshot(DB);let externoStr=null;
 function save(){if(TRAVADO)return;try{SNAP=Merge.marcar(DB,SNAP);const s=JSON.stringify(DB);if(window.api){const r=window.api.save(s);if(!r)throw new Error('save');if(typeof r==='string'){externoStr=r;aplicarExterno()}}else localStorage.setItem(KEY,s);if(typeof agendarSync==='function')agendarSync()}catch(e){alert('Não consegui salvar os dados. Verifique o espaço livre no disco.')}}
@@ -40,8 +40,8 @@ function kitOpts(geral){const o=DB.kitnets.map(k=>{const m=mAtivo(k.id);return [
 function go(v,kid){S.view=v;S.kid=kid||null;render();window.scrollTo(0,0)}
 function render(){
  if(TRAVADO){document.body.classList.add('trav');document.getElementById('app').innerHTML=lockView();return}
- document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view||(S.view==='kitnet'&&b.dataset.v==='kitnets')));
- const V={painel:painel,kitnets:kitnetsView,kitnet:()=>kitnetReport(S.kid),moradores:moradoresView,cobrancas:cobrancasView,despesas:despesasView,docs:docsView,contratos:contratosView,backup:backupView,contas:contasView,relatorio:relatorioView,celular:celularView,sync:syncView};
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view||(S.view==='kitnet'&&b.dataset.v==='kitnets')||(S.view==='contas'&&b.dataset.v==='painel')));
+ const V={painel:painel,kitnets:kitnetsView,kitnet:()=>kitnetReport(S.kid),moradores:moradoresView,cobrancas:cobrancasView,despesas:despesasView,docs:docsView,contratos:contratosView,backup:backupView,contas:contasView,config:configView,relatorio:relatorioView,celular:celularView,sync:syncView};
  document.getElementById('app').innerHTML=V[S.view]();
  if(typeof aposRender==='function')aposRender();
 }
@@ -74,7 +74,7 @@ function painel(){
  const ctr=ativos.filter(m=>m.fim&&m.fim<=plus(60)).sort((a,b)=>a.fim.localeCompare(b.fim));
  const linhaC=c=>{const m=mById(c.moradorId);return `<tr><td>${esc(kn(c.kitnetId))}</td><td>${esc(m?m.nome:'')}</td><td>${esc(c.tipo)} ${esc(c.desc||'')}</td><td>${fmtD(c.venc)}</td><td class="r">${fmtM(c.valor)}</td></tr>`};
  return `<h2>Painel</h2>
- ${typeof avisoContas==='function'?avisoContas():''}
+ ${typeof painelMes==='function'?painelMes()+blocoHoje():''}
  ${!window.api&&!REMOTO&&(bk===null||bk>7)?`<div class="warn">⚠️ ${bk===null?'Você ainda não fez nenhum backup.':'Seu último backup foi há '+bk+' dias.'} Vá em <b>Backup</b> e baixe uma cópia dos seus dados.</div>`:''}
  <div class="cards">
   <div class="card"><div class="l">Kitnets ocupadas</div><div class="n">${ativos.length} / ${DB.kitnets.length}</div></div>
@@ -188,13 +188,11 @@ function tabCob(cs,withK){
  ${cs.map(c=>{const m=mById(c.moradorId);const s=stCob(c);return `<tr>${withK?`<td>${esc(kn(c.kitnetId))}</td><td>${esc(m?m.nome:'')}</td>`:''}<td>${nomeMes(c.comp)}</td><td>${esc(c.tipo)} ${esc(c.desc||'')}</td><td>${fmtD(c.venc)}</td><td class="r">${fmtM(c.valor)}</td><td>${tag(s)}${c.pagoEm?`<div class="mut">${fmtD(c.pagoEm)} ${esc(c.forma||'')}</div>`:''}</td>
  <td class="noprint" style="white-space:nowrap">${c.pagoEm?`<button class="sm ghost" onclick="recibo(${c.id})">Recibo</button> <button class="sm ghost" onclick="reabrir('c',${c.id})">Reabrir</button>`:`<button class="sm ok" onclick="pagar('c',${c.id})">Pagar</button> <button class="sm wa" onclick="previewMsg(${c.moradorId},'${s==='atrasado'?'cobranca':'lembrete'}')">WhatsApp</button>`} <button class="sm ghost" onclick="formCobranca(${c.id})">Editar</button> <button class="sm bad" onclick="del('c',${c.id})">×</button></td></tr>`}).join('')}</table></div>`;
 }
-function gerarAlugueis(){
- const mes=S.mes||today().slice(0,7);let n=0;
+function gerarAlugueisMes(mes){let n=0;
  DB.moradores.filter(m=>m.ativo).forEach(m=>{
   if(DB.cobrancas.some(c=>c.moradorId==m.id&&c.tipo==='Aluguel'&&c.comp===mes))return;
   DB.cobrancas.push({id:uid(),kitnetId:m.kitnetId,moradorId:m.id,comp:mes,tipo:'Aluguel',desc:'',valor:m.aluguel,venc:dueDate(mes,m.diaVenc),pagoEm:'',forma:''});n++});
- save();alert(n?n+' aluguel(is) de '+nomeMes(mes)+' gerado(s).':'Todos os aluguéis de '+nomeMes(mes)+' já estavam gerados.');render();
-}
+ return n}
 function formCobranca(id,kid){
  const c=id?DB.cobrancas.find(x=>x.id==id):{kitnetId:kid||S.kf||1,tipo:'Aluguel',comp:S.mes||today().slice(0,7),venc:today(),valor:0,pagoEm:'',forma:''};
  openForm(id?'Editar cobrança':'Nova cobrança',[
