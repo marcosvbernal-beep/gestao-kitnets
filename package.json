@@ -1,7 +1,7 @@
 {
   "name": "gestao-kitnets",
   "productName": "Gestao de Kitnets",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Gestão de Kitnets",
   "main": "main.js",
   "author": "marcosvbernal-beep",
@@ -22,8 +22,12 @@
     "files": [
       "main.js",
       "servidor.js",
+      "seguranca.js",
       "preload.js",
       "index.html",
+      "sw.js",
+      "manifest.json",
+      "icones.js",
       "estilo.css",
       "js/**/*",
       "package.json"

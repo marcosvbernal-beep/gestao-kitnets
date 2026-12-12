@@ -156,6 +156,8 @@ function backupViewRemoto() {
       if (SY.rerender && (!ae || !/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) { SY.rerender = false; render(); }
     }, 300);
   });
+  // com endereço seguro (https), o Chrome guarda o programa e ele abre mesmo com o PC desligado
+  if (SERVIDO_PELO_PC && window.isSecureContext && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   setInterval(() => sincronizar(), 60000);
   window.addEventListener('online', () => sincronizar());
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sincronizar(); });

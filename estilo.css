@@ -72,6 +72,7 @@ details summary{cursor:pointer;font-weight:600;margin:12px 0}
  body.pc #contratoDoc{border:0;padding:0}
 }
 
+body.trav nav,body.trav #chip{display:none}
 /* ---- v1.2: celular, sincronização, backup duplo ---- */
 .chip{font-size:12px;padding:4px 10px;border-radius:12px;background:#1e3a5f;color:#fff;cursor:pointer;white-space:nowrap}
 .chip.c-ok{background:#1b6b3d}.chip.c-warn{background:#8a5a00}.chip.c-bad{background:#a12020}.chip.c-off{background:#4a5a6e}

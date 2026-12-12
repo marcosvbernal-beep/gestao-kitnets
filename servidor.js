@@ -9,7 +9,8 @@ const TIPOS = {
   '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
   '.gif': 'image/gif', '.webp': 'image/webp', '.bmp': 'image/bmp', '.pdf': 'application/pdf'
 };
-const ESTATICOS = /^\/(index\.html|estilo\.css|js\/[A-Za-z0-9_.-]+\.js)$/;
+const ICONES = require('./icones.js');
+const ESTATICOS = /^\/(index\.html|estilo\.css|sw\.js|manifest\.json|js\/[A-Za-z0-9_.-]+\.js)$/;
 
 function norm(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
 function iguais(a, b) {
@@ -94,6 +95,8 @@ function iniciar(o) {
       // arquivos do programa (página do celular). Não têm dados, só o código.
       if (req.method === 'GET') {
         const rel = url.pathname === '/' ? '/index.html' : url.pathname;
+        const ic = ICONES[rel.slice(1)];
+        if (ic) { res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': ic.length, 'Cache-Control': 'public, max-age=86400' }); return res.end(ic); }
         if (ESTATICOS.test(rel)) {
           const f = path.join(o.raiz, rel);
           return fs.readFile(f, (err, data) => {

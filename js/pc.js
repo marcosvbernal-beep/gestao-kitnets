@@ -5,7 +5,7 @@ const fmtDT = iso => iso ? new Date(iso).toLocaleString('pt-BR') : '';
 function aposRender() {
   if (S.view === 'docs') hidratarMiniaturas();
   if (window.api && S.view === 'celular') celularCarregar();
-  if (window.api && S.view === 'backup') backupExtraCarregar();
+  if (window.api && S.view === 'backup') { backupExtraCarregar(); senhaCarregar(); }
   if (typeof chip === 'function') chip();
 }
 
@@ -28,9 +28,13 @@ async function celularCarregar() {
   const on = info.servidorOn;
   const cod = info.token;
   const rede = info.ips.filter(i => i.tipo === 'rede'), ts = info.ips.filter(i => i.tipo === 'tailscale');
-  const opcoes = rede.concat(ts);
+  let tsi = { dns: '', https: false };
+  try { tsi = await window.api.tsInfo(); } catch (e) { /* sem tailscale */ }
+  const opcoes = (tsi.https && tsi.dns ? [{ ip: tsi.dns, tipo: 'https', nome: 'Tailscale HTTPS' }] : []).concat(rede, ts);
   if (!S.celIp || !opcoes.some(i => i.ip === S.celIp)) S.celIp = (opcoes[0] || {}).ip || '';
-  const base = S.celIp ? `http://${S.celIp}:${info.porta}` : '';
+  const sel = opcoes.find(i => i.ip === S.celIp);
+  const base = !sel ? '' : (sel.tipo === 'https' ? `https://${sel.ip}` : `http://${sel.ip}:${info.porta}`);
+  S.celBase = base;
   const link = base ? `${base}/?c=${cod.replace('-', '')}` : '';
 
   let h = `<p class="mut">Passo a passo para ver e alterar tudo do programa no seu celular Android. Os dados ficam no PC (que faz o backup) e o celular guarda uma cópia, sincronizando sozinho.</p>`;
@@ -43,7 +47,7 @@ async function celularCarregar() {
 
   if (on) {
     h += passo(2, 'Conectar o celular (mesmo Wi-Fi do PC)', `
-      ${opcoes.length > 1 ? `<label>Endereço do PC<select onchange="S.celIp=this.value;celularCarregar()">${opcoes.map(i => `<option value="${esc(i.ip)}" ${i.ip === S.celIp ? 'selected' : ''}>${esc(i.ip)} — ${i.tipo === 'tailscale' ? 'Tailscale (fora de casa)' : 'rede de casa (' + esc(i.nome) + ')'}</option>`).join('')}</select></label>` : ''}
+      ${opcoes.length > 1 ? `<label>Endereço do PC<select onchange="S.celIp=this.value;celularCarregar()">${opcoes.map(i => `<option value="${esc(i.ip)}" ${i.ip === S.celIp ? 'selected' : ''}>${esc(i.ip)} — ${i.tipo === 'https' ? 'endereço seguro (HTTPS) — abre mesmo com o PC desligado' : i.tipo === 'tailscale' ? 'Tailscale (fora de casa)' : 'rede de casa (' + esc(i.nome) + ')'}</option>`).join('')}</select></label>` : ''}
       ${base ? `<div class="pair"><div id="qrbox" class="qr">…</div><div>
         <p><b>1.</b> Conecte o celular no <b>mesmo Wi-Fi</b> do PC.<br><b>2.</b> Abra a <b>câmera</b> do celular e aponte para o QR code ao lado (ou digite no Chrome do celular o endereço abaixo).<br><b>3.</b> Vai abrir o programa já conectado. No Chrome toque em <b>⋮ → Adicionar à tela inicial</b> para ter um ícone.</p>
         <p>Endereço: <code>${esc(base)}</code><br>Código de acesso: <code class="big">${esc(cod)}</code></p>
@@ -52,13 +56,16 @@ async function celularCarregar() {
       <p class="mut">Se não abrir no celular: confira o Wi-Fi, o aviso do Firewall (passo 1) e se o endereço começa com os mesmos números do Wi-Fi.</p>`, !!info.ultimaSyncCel);
 
     h += passo(3, 'Usar fora de casa (opcional) — Tailscale', ts.length
-      ? `<p>✅ Tailscale detectado neste PC. Escolha o endereço <b>${esc(ts[0].ip)}</b> no passo 2 e conecte o celular de novo. No celular o Tailscale também precisa estar instalado e ligado, com a mesma conta.</p>`
+      ? `<p>✅ Tailscale detectado neste PC. Escolha o endereço <b>${esc(ts[0].ip)}</b> no passo 2 e conecte o celular de novo. No celular o Tailscale também precisa estar instalado e ligado, com a mesma conta.</p>
+         <div class="card" style="background:#f7fafd"><b>🌐 Abrir o programa no celular mesmo com o PC desligado (HTTPS)</b>
+         <p class="mut">Com o endereço seguro do Tailscale, o celular guarda o programa no Chrome e ele abre até com o PC desligado ou fechado. As alterações ficam salvas no celular e sincronizam quando o PC voltar.</p>
+         ${tsi.https ? `<p>✅ Ativado: <code>https://${esc(tsi.dns)}</code></p><div class="bar"><button class="ghost" onclick="celHttps(false)">Desativar</button></div>` : `<ol><li>No site do Tailscale, em <b>DNS</b>, ligue <b>MagicDNS</b> e <b>HTTPS Certificates</b>. <button class="sm" onclick="window.api.abrirUrl('https://login.tailscale.com/admin/dns')">Abrir</button></li><li>Depois clique: <button class="sm" onclick="celHttps(true)">Ativar endereço seguro</button></li><li>No passo 2, escolha o endereço "HTTPS", escaneie o QR de novo no celular e, no Chrome, toque em <b>⋮ → Instalar app</b> (ou Adicionar à tela inicial).</li></ol>`}</div>`
       : `<p class="mut">Sem isso o celular só sincroniza com o PC dentro do mesmo Wi-Fi. O Tailscale é gratuito, cria uma "rede privada" entre seus aparelhos e não abre o seu PC para a internet.</p>
          <ol><li>No PC: <button class="sm" onclick="window.api.abrirUrl('https://tailscale.com/download')">Baixar Tailscale</button>, instale e entre com uma conta (Google serve).</li>
          <li>No celular: <button class="sm" onclick="window.api.abrirUrl('https://play.google.com/store/apps/details?id=com.tailscale.ipn')">Abrir na Play Store</button>, instale e entre com a <b>mesma conta</b>.</li>
          <li>Volte aqui e <button class="sm" onclick="celularCarregar()">Verificar de novo</button>. Vai aparecer um novo endereço (100.x.x.x) no passo 2.</li></ol>`, ts.length > 0);
 
-    h += passo(4, 'Aplicativo Android (APK)', `<p class="mut">Nesta versão o celular usa o navegador Chrome e precisa do PC ligado para <b>abrir</b> o programa. O aplicativo instalável (APK), que abre e funciona mesmo com o PC desligado, guardando os dados no celular, chega na <b>próxima atualização</b>. Ela chega sozinha e este passo vai mostrar como instalar.</p>`, false);
+    h += passo(4, 'Aplicativo Android (APK)', `<p class="mut">Por enquanto o celular usa o navegador Chrome. Para abrir o programa com o PC desligado, use o endereço seguro (HTTPS) do passo 3. Um aplicativo instalável (APK) ainda será feito numa próxima atualização.</p>`, false);
 
     h += passo(5, 'Segurança e última sincronização', `
       <p>Última sincronização de um celular: <b>${info.ultimaSyncCel ? esc(fmtDT(info.ultimaSyncCel)) : 'nenhuma ainda'}</b></p>
@@ -79,16 +86,52 @@ async function celLigar(on) {
   if (on && r && !r.ok) alert(r.erro || 'Não consegui ligar o servidor.');
   celularCarregar();
 }
+async function celHttps(on) {
+  const r = await window.api.tsHttps(on);
+  if (!r.ok) alert(r.erro || 'Não consegui ativar.');
+  else if (on) alert('Pronto! Endereço seguro ativado.' + (r.saida && /https?:\/\//.test(r.saida) ? '\n\n' + r.saida : ''));
+  celularCarregar();
+}
 async function celNovoCodigo() {
   if (!confirm('Gerar um novo código? Os celulares conectados vão parar de sincronizar até você digitar o novo código.')) return;
   await window.api.srvNovoCodigo();
   celularCarregar();
 }
 function celCopiar(tipo) {
-  if (!PCINFO || !S.celIp) return;
-  const base = `http://${S.celIp}:${PCINFO.porta}`;
+  if (!PCINFO || !S.celBase) return;
+  const base = S.celBase;
   window.api.copy(tipo === 1 ? `${base}/?c=${PCINFO.token.replace('-', '')}` : base);
   alert('Copiado!');
+}
+
+/* ---------- SENHA DO PROGRAMA ---------- */
+function lockView() {
+  return `<div style="max-width:360px;margin:12vh auto;text-align:center" class="card"><h2>🔒 Gestão de Kitnets</h2><p class="mut">Digite a senha para abrir.</p>
+  <input id="lk_senha" type="password" autofocus onkeydown="if(event.key==='Enter')lkEntrar()" style="text-align:center"><div style="height:10px"></div>
+  <button onclick="lkEntrar()">Entrar</button><p id="lk_msg" class="red"></p></div>`;
+}
+async function lkEntrar() {
+  const el = document.getElementById('lk_senha'), msg = document.getElementById('lk_msg');
+  msg.textContent = '';
+  const ok = await window.api.destravar(el.value);
+  if (ok) location.reload(); else { msg.textContent = 'Senha incorreta.'; el.value = ''; el.focus(); }
+}
+async function senhaCarregar() {
+  const raiz = document.getElementById('bk-senha'); if (!raiz) return;
+  const tem = await window.api.senhaTem();
+  if (S.view !== 'backup' || !document.getElementById('bk-senha')) return;
+  raiz.innerHTML = `<div class="card"><b>🔒 Senha do programa: ${tem ? '<span class="green">ativada</span>' : '<span class="mut">desativada</span>'}</b>
+   <p class="mut">Pede uma senha toda vez que o programa abre. Protege quem usar o seu PC, mas <b>não criptografa</b> os arquivos: quem copiar a pasta dos dados consegue lê-los. Use também a senha do Windows. Se esquecer a senha, apague as linhas "senhaHash" e "senhaSalt" do arquivo config.json na pasta dos dados (botão "Abrir pasta dos dados").</p>
+   <div class="grid">${tem ? '<label>Senha atual<input id="sn_atual" type="password"></label>' : ''}<label>${tem ? 'Nova senha (vazio = remover a senha)' : 'Criar senha'}<input id="sn_nova" type="password"></label></div>
+   <div class="bar" style="margin-top:8px"><button onclick="senhaSalvar(${tem})">${tem ? 'Alterar / remover' : 'Ativar senha'}</button></div><p id="sn_msg"></p></div>`;
+}
+async function senhaSalvar(tem) {
+  const atual = tem ? document.getElementById('sn_atual').value : '', nova = document.getElementById('sn_nova').value;
+  if (!tem && !nova) { document.getElementById('sn_msg').textContent = 'Digite a senha que deseja criar.'; return; }
+  const r = await window.api.senhaDefinir(atual, nova);
+  if (!r.ok) { document.getElementById('sn_msg').innerHTML = '<span class="red">' + esc(r.erro) + '</span>'; return; }
+  alert(r.tem ? 'Senha ativada. Ela será pedida na próxima vez que abrir o programa.' : 'Senha removida.');
+  senhaCarregar();
 }
 
 /* ---------- BACKUP DUPLO ---------- */
