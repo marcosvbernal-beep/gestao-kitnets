@@ -8,7 +8,10 @@ function buildMsg(m, tipo) {
   const cs = abertasDe(m.id); if (!cs.length) return null;
   const prox = cs[0];
   const lista = cs.map(c => `• ${c.tipo}${c.desc ? ' - ' + c.desc : ''}${c.comp ? ' (' + nomeMes(c.comp) + ')' : ''}: ${fmtM(c.valor)} — venc. ${fmtD(c.venc)}${c.venc < today() ? ' (VENCIDO)' : ''}`).join('\n');
-  return fill(DB.templates[tipo], { nome: m.nome.split(' ')[0], kitnet: kn(m.kitnetId), valor: fmtM(prox.valor), vencimento: fmtD(prox.venc), lista, total: fmtM(sum(cs, c => c.valor)) });
+  const tot = sum(cs, c => c.valor), pix = typeof pixBloco === 'function' ? pixBloco(tot, 'M' + m.id) : '';
+  const tpl = DB.templates[tipo], tem = /\{pix\}/.test(tpl);
+  const txt = fill(tpl, { nome: m.nome.split(' ')[0], kitnet: kn(m.kitnetId), valor: fmtM(prox.valor), vencimento: fmtD(prox.venc), lista, total: fmtM(tot), pix: pix.trim() });
+  return tem ? txt : txt + pix;
 }
 function waLink(tel, txt) { let n = String(tel || '').replace(/\D/g, ''); if (n.length <= 11) n = '55' + n; return 'https://wa.me/' + n + '?text=' + encodeURIComponent(txt); }
 function copiar() { const t = document.getElementById('msgtxt').value; if (window.api) { window.api.copy(t); alert('Copiado!'); } else navigator.clipboard.writeText(t).then(() => alert('Copiado!')); }
@@ -47,7 +50,7 @@ function cobrancasView() {
  <td><b>${esc(x.m.nome)}</b>${x.m.tel ? '<div class="mut">' + esc(x.m.tel) + '</div>' : '<div class="red">sem WhatsApp cadastrado</div>'}</td>
  <td>${itens}</td><td>${sit}</td><td class="r"><b>${fmtM(x.tot)}</b></td>
  <td>${x.m.ultimaMsg ? fmtD(x.m.ultimaMsg) : '<span class="mut">—</span>'}</td>
- <td style="white-space:nowrap"><button class="sm ${x.atr ? 'ghost' : 'wa'}" onclick="previewMsg(${x.m.id},'lembrete')">📲 Lembrar</button> <button class="sm ${x.atr ? 'bad' : 'ghost'}" onclick="previewMsg(${x.m.id},'cobranca')">📲 Cobrar</button> <button class="sm ghost" onclick="go('kitnet',${x.m.kitnetId})">Relatório</button></td></tr>`;
+ <td style="white-space:nowrap"><button class="sm ${x.atr ? 'ghost' : 'wa'}" onclick="previewMsg(${x.m.id},'lembrete')">📲 Lembrar</button> <button class="sm ${x.atr ? 'bad' : 'ghost'}" onclick="previewMsg(${x.m.id},'cobranca')">📲 Cobrar</button> <button class="sm ghost" onclick="go('kitnet',${x.m.kitnetId})">Relatório</button>${x.atr ? ` <button class="sm ghost" onclick="acordoForm(${x.m.id})">🤝 Acordo</button>` : ''}</td></tr>`;
   }).join('');
 
   const cs = DB.cobrancas.filter(c => (!S.mes || (c.comp || c.venc.slice(0, 7)) === S.mes) && (!S.kf || c.kitnetId == S.kf) && (S.status === 'todos' || stCob(c) === S.status)).sort((a, b) => a.kitnetId - b.kitnetId || a.venc.localeCompare(b.venc));
@@ -61,7 +64,7 @@ function cobrancasView() {
  <h3 style="margin-top:6px">Quem deve ou vai vencer</h3>
  <div class="bar">
   <select onchange="S.df=this.value;render()"><option value="todos" ${S.df === 'todos' ? 'selected' : ''}>Todos com valor em aberto</option><option value="atrasado" ${S.df === 'atrasado' ? 'selected' : ''}>Só os atrasados</option><option value="semana" ${S.df === 'semana' ? 'selected' : ''}>Atrasados + vencem em 7 dias</option></select>
-  <button class="ghost" onclick="formCobranca()">+ Cobrança avulsa</button><button class="ghost" onclick="go('painel')">Fechar o mês (gerar cobranças)</button>
+  <button class="ghost" onclick="formCobranca()">+ Cobrança avulsa</button><button class="ghost" onclick="go('painel')">Fechar o mês (gerar cobranças)</button><button class="ghost" onclick="extratoAbrir()">📥 Dar baixa pelo extrato</button>
  </div>
  <div class="wrap"><table><tr><th>Kitnet</th><th>Morador</th><th>Em aberto</th><th>Situação</th><th class="r">Total</th><th>Última msg</th><th>Enviar mensagem</th></tr>
  ${linhas || '<tr><td colspan="7" class="mut">Ninguém com pendência neste filtro. Para gerar as cobranças do mês, use o painel inicial.</td></tr>'}</table></div>
