@@ -72,6 +72,7 @@ function blocoHoje() {
   if (dp.length) it.push(['🧾', `${dp.length} conta(s) para você pagar até 7 dias: ${fmtM(sum(dp, d => d.valor))}`, "go('despesas')"]);
   DB.moradores.filter(m => m.ativo && proxReajuste(m) && proxReajuste(m) <= plus(30)).forEach(m => it.push(['📈', `Reajuste de ${m.nome} (${kn(m.kitnetId)}) em ${fmtD(proxReajuste(m))}`, `reajusteForm(${m.id})`]));
   DB.moradores.filter(m => m.ativo && m.fim && m.fim <= plus(30)).forEach(m => it.push(['📄', `Contrato de ${m.nome} (${kn(m.kitnetId)}) ${m.fim < t ? 'venceu' : 'vence'} em ${fmtD(m.fim)}`, `renovarForm(${m.id})`]));
+  manutVencendo(15).slice(0, 4).forEach(x => it.push(['🔧', `${x.nome}: ${manutProx(x) < t ? 'atrasada desde ' : 'até '}${fmtD(manutProx(x))}`, "go('manutencao')"]));
   const sd = DB.moradores.filter(m => m.ativo && docStatus(m).faltam.length).length;
   if (sd) it.push(['📎', `${sd} morador(es) com documentos faltando`, "go('docs')"]);
   return `<div class="card hojec"><b>📌 Hoje, ${fmtD(t)}</b>${it.length ? it.map(x => `<div class="hj" onclick="${x[2]}"><span>${x[0]}</span> ${esc(x[1])}</div>`).join('') : '<div class="mut" style="margin-top:6px">Nada pendente hoje. 🎉</div>'}</div>`;
