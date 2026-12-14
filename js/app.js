@@ -10,7 +10,7 @@ function seed(){
  const k=[];for(let i=1;i<=16;i++)k.push({id:i,nome:'Kitnet '+i,valor:0,obs:''});
  return {kitnets:k,moradores:[],cobrancas:[],despesas:[],templates:{...TPL},ultimoBackup:null,seq:1};
 }
-function migrar(d){d.docs=d.docs||[];d.tiposConta=d.tiposConta||[];d.vistorias=d.vistorias||[];d.acordos=d.acordos||[];d.manutencoes=d.manutencoes||[];d.interessados=d.interessados||[];d.contasMes=d.contasMes||[];d.config=Object.assign({multa:10,multaRescisoria:3,diaFechar:25,diasAviso:3,envioZap:'um'},d.config||{});d.templates=d.templates||{};if(!d.templates.lembrete)d.templates.lembrete=TPL.lembrete;if(!d.templates.cobranca)d.templates.cobranca=TPL.cobranca;if(!d.templates.contrato)d.templates.contrato=CONTRATO_TPL;d.seq=d.seq||1;return d}
+function migrar(d){d.docs=d.docs||[];d.tiposConta=d.tiposConta||[];d.vistorias=d.vistorias||[];d.acordos=d.acordos||[];d.manutencoes=d.manutencoes||[];d.interessados=d.interessados||[];d.contasMes=d.contasMes||[];d.config=Object.assign({multa:10,jurosMes:1,multaRescisoria:3,diaFechar:25,diasAviso:3,envioZap:'um'},d.config||{});d.templates=d.templates||{};if(!d.templates.lembrete)d.templates.lembrete=TPL.lembrete;if(!d.templates.cobranca)d.templates.cobranca=TPL.cobranca;if(!d.templates.contrato)d.templates.contrato=CONTRATO_TPL;d.seq=d.seq||1;return d}
 let DB=migrar((()=>{try{const raw=window.api?(TRAVADO?null:window.api.load()):localStorage.getItem(KEY);const d=raw?JSON.parse(raw):null;if(d&&d.kitnets)return d}catch(e){}return seed()})());
 let SNAP=Merge.snapshot(DB);let externoStr=null;
 function save(){if(TRAVADO)return;try{SNAP=Merge.marcar(DB,SNAP);const s=JSON.stringify(DB);if(window.api){const r=window.api.save(s);if(!r)throw new Error('save');if(typeof r==='string'){externoStr=r;aplicarExterno()}}else localStorage.setItem(KEY,s);if(typeof agendarSync==='function')agendarSync()}catch(e){alert('Não consegui salvar os dados. Verifique o espaço livre no disco.')}}
@@ -40,7 +40,8 @@ function kitOpts(geral){const o=DB.kitnets.map(k=>{const m=mAtivo(k.id);return [
 function go(v,kid){S.view=v;S.kid=kid||null;render();window.scrollTo(0,0)}
 function render(){
  if(TRAVADO){document.body.classList.add('trav');document.getElementById('app').innerHTML=lockView();return}
- document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view||(S.view==='kitnet'&&b.dataset.v==='kitnets')||(S.view==='contas'&&b.dataset.v==='painel')||(S.view==='ir'&&b.dataset.v==='relatorio')));
+ document.body.classList.remove('maisopen');document.querySelectorAll('header [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view||(S.view==='kitnet'&&b.dataset.v==='kitnets')||(S.view==='contas'&&b.dataset.v==='painel')||(S.view==='ir'&&b.dataset.v==='relatorio')));
+ {const m=document.getElementById('nav-mais');if(m)m.classList.toggle('on',!!document.querySelector('#maisbox [data-v].on'))}
  const V={painel:painel,kitnets:kitnetsView,kitnet:()=>kitnetReport(S.kid),moradores:moradoresView,cobrancas:cobrancasView,despesas:despesasView,docs:docsView,contratos:contratosView,backup:backupView,contas:contasView,config:configView,ir:irView,manutencao:manutencaoView,interessados:interessadosView,relatorio:relatorioView,celular:celularView,sync:syncView};
  document.getElementById('app').innerHTML=V[S.view]();
  if(typeof aposRender==='function')aposRender();
@@ -72,9 +73,9 @@ function painel(){
  const prox=ab.filter(c=>c.venc>=t&&c.venc<=plus(7)).sort((a,b)=>a.venc.localeCompare(b.venc));
  const dAb=DB.despesas.filter(d=>!d.pagoEm&&d.venc<=plus(15)).sort((a,b)=>a.venc.localeCompare(b.venc));
  const ctr=ativos.filter(m=>m.fim&&m.fim<=plus(60)).sort((a,b)=>a.fim.localeCompare(b.fim));
- const linhaC=c=>{const m=mById(c.moradorId);return `<tr><td>${esc(kn(c.kitnetId))}</td><td>${esc(m?m.nome:'')}</td><td>${esc(c.tipo)} ${esc(c.desc||'')}</td><td>${fmtD(c.venc)}</td><td class="r">${fmtM(c.valor)}</td></tr>`};
+ const linhaC=c=>{const m=mById(c.moradorId);return `<tr><td>${esc(kn(c.kitnetId))}</td><td>${esc(m?m.nome:'')}</td><td>${esc(c.tipo)} ${esc(c.desc||'')}</td><td>${fmtD(c.venc)}</td><td class="r">${fmtM(c.valor)}</td><td><button class="sm ok" onclick="pagar('c',${c.id})">✔ Recebi</button></td></tr>`};
  return `<h2>Painel</h2>
- ${typeof painelMes==='function'?painelMes()+blocoHoje():''}
+ ${typeof painelMes==='function'?painelMes()+blocoHoje()+filaMensagens()+cardDados():''}
  ${!window.api&&!REMOTO&&(bk===null||bk>7)?`<div class="warn">⚠️ ${bk===null?'Você ainda não fez nenhum backup.':'Seu último backup foi há '+bk+' dias.'} Vá em <b>Backup</b> e baixe uma cópia dos seus dados.</div>`:''}
  <div class="cards">
   <div class="card"><div class="l">Kitnets ocupadas</div><div class="n">${ativos.length} / ${DB.kitnets.length}</div></div>
@@ -86,8 +87,8 @@ function painel(){
   <div class="card"><div class="l">Resultado do mês (caixa)</div><div class="n ${recMes-despMes<0?'red':'green'}">${fmtM(recMes-despMes)}</div></div>
  </div>
  ${typeof graficosPainel==='function'?graficosPainel():''}
- <h3>Cobranças em atraso</h3>${atr.length?`<div class="wrap"><table><tr><th>Kitnet</th><th>Morador</th><th>Cobrança</th><th>Venceu</th><th class="r">Valor</th></tr>${atr.sort((a,b)=>a.venc.localeCompare(b.venc)).map(linhaC).join('')}</table></div>`:'<p class="mut">Nenhuma. 👏</p>'}
- <h3>Vencem nos próximos 7 dias</h3>${prox.length?`<div class="wrap"><table><tr><th>Kitnet</th><th>Morador</th><th>Cobrança</th><th>Vence</th><th class="r">Valor</th></tr>${prox.map(linhaC).join('')}</table></div>`:'<p class="mut">Nenhuma.</p>'}
+ <h3>Cobranças em atraso</h3>${atr.length?`<div class="wrap"><table><tr><th>Kitnet</th><th>Morador</th><th>Cobrança</th><th>Venceu</th><th class="r">Valor</th><th></th></tr>${atr.sort((a,b)=>a.venc.localeCompare(b.venc)).map(linhaC).join('')}</table></div>`:'<p class="mut">Nenhuma. 👏</p>'}
+ <h3>Vencem nos próximos 7 dias</h3>${prox.length?`<div class="wrap"><table><tr><th>Kitnet</th><th>Morador</th><th>Cobrança</th><th>Vence</th><th class="r">Valor</th><th></th></tr>${prox.map(linhaC).join('')}</table></div>`:'<p class="mut">Nenhuma.</p>'}
  <h3>Contas e consertos a pagar (vencidos ou até 15 dias)</h3>${dAb.length?`<div class="wrap"><table><tr><th>Onde</th><th>Descrição</th><th>Vence</th><th class="r">Valor</th></tr>${dAb.map(d=>`<tr><td>${esc(kn(d.kitnetId))}</td><td>${esc(d.categoria)} — ${esc(d.desc)}</td><td class="${d.venc<t?'red':''}">${fmtD(d.venc)}</td><td class="r">${fmtM(d.valor)}</td></tr>`).join('')}</table></div>`:'<p class="mut">Nenhuma.</p>'}
  <h3>Contratos terminando em até 60 dias</h3>${ctr.length?`<div class="wrap"><table><tr><th>Kitnet</th><th>Morador</th><th>Fim do contrato</th><th></th></tr>${ctr.map(m=>`<tr><td>${esc(kn(m.kitnetId))}</td><td>${esc(m.nome)}</td><td class="${m.fim<t?'red':''}">${fmtD(m.fim)}</td><td><button class="sm" onclick="renovarForm(${m.id})">Renovar</button></td></tr>`).join('')}</table></div>`:'<p class="mut">Nenhum.</p>'}
  ${typeof avisoReajustes==='function'?avisoReajustes():''}`;
@@ -214,7 +215,7 @@ function tabCob(cs,withK){
  if(!cs.length)return '<p class="mut">Nenhuma cobrança.</p>';
  return `<div class="wrap"><table><tr>${withK?'<th>Kitnet</th><th>Morador</th>':''}<th>Competência</th><th>Descrição</th><th>Vence</th><th class="r">Valor</th><th>Situação</th><th class="noprint"></th></tr>
  ${cs.map(c=>{const m=mById(c.moradorId);const s=stCob(c);return `<tr>${withK?`<td>${esc(kn(c.kitnetId))}</td><td>${esc(m?m.nome:'')}</td>`:''}<td>${nomeMes(c.comp)}</td><td>${esc(c.tipo)} ${esc(c.desc||'')}</td><td>${fmtD(c.venc)}</td><td class="r">${fmtM(c.valor)}</td><td>${tag(s)}${c.pagoEm?`<div class="mut">${fmtD(c.pagoEm)} ${esc(c.forma||'')}</div>`:''}</td>
- <td class="noprint" style="white-space:nowrap">${c.pagoEm?`${c.forma==='Renegociado'?'<span class="mut">acordo</span>':`<button class="sm ghost" onclick="recibo(${c.id})">Recibo</button>`} <button class="sm ghost" onclick="reabrir('c',${c.id})">Reabrir</button>`:`<button class="sm ok" onclick="pagar('c',${c.id})">Pagar</button> <button class="sm wa" onclick="previewMsg(${c.moradorId},'${s==='atrasado'?'cobranca':'lembrete'}')">WhatsApp</button>`} <button class="sm ghost" onclick="formCobranca(${c.id})">Editar</button> <button class="sm bad" onclick="del('c',${c.id})">×</button></td></tr>`}).join('')}</table></div>`;
+ <td class="noprint" style="white-space:nowrap">${c.pagoEm?`${c.forma==='Renegociado'?'<span class="mut">acordo</span>':`<button class="sm ghost" onclick="recibo(${c.id})">Recibo</button> <button class="sm wa" onclick="reciboZap([${c.id}])" title="Mandar recibo pelo WhatsApp">📲</button>`} <button class="sm ghost" onclick="reabrir('c',${c.id})">Reabrir</button>`:`<button class="sm ok" onclick="pagar('c',${c.id})">✔ Recebi</button> <button class="sm wa" onclick="previewMsg(${c.moradorId},'${s==='atrasado'?'cobranca':'lembrete'}')">WhatsApp</button>`} <button class="sm ghost" onclick="formCobranca(${c.id})">Editar</button> <button class="sm bad" onclick="del('c',${c.id})">×</button></td></tr>`}).join('')}</table></div>`;
 }
 function gerarAlugueisMes(mes){let n=0;
  DB.moradores.filter(m=>m.ativo).forEach(m=>{
@@ -246,7 +247,7 @@ function despesasView(){
  return `<h2>Despesas, contas a pagar e consertos</h2><div class="bar"><input type="month" value="${S.mes}" onchange="S.mes=this.value;render()">
  <select onchange="S.status=this.value;render()">${['todos','aberto','atrasado','pago'].map(s=>`<option ${S.status===s?'selected':''}>${s}</option>`).join('')}</select>
  <select onchange="S.kf=Number(this.value);render()"><option value="0">Todas</option><option value="-1" ${S.kf==-1?'selected':''}>Geral (prédio)</option>${DB.kitnets.map(k=>`<option value="${k.id}" ${S.kf==k.id?'selected':''}>${esc(k.nome)}</option>`).join('')}</select>
- <button onclick="formDespesa()">+ Nova despesa</button></div>
+ <button onclick="formDespesa()">+ Nova despesa</button><button class="ghost" onclick="copiarDespForm()">↻ Copiar do mês anterior</button></div>
  <div class="cards"><div class="card"><div class="l">Total listado</div><div class="n">${fmtM(sum(ds,d=>d.valor))}</div></div><div class="card"><div class="l">Pago</div><div class="n">${fmtM(sum(ds.filter(d=>d.pagoEm),d=>d.valor))}</div></div><div class="card"><div class="l">A pagar</div><div class="n amber">${fmtM(sum(ds.filter(d=>!d.pagoEm),d=>d.valor))}</div></div></div>
  ${tabDesp(ds,true)}`;
 }
@@ -263,6 +264,7 @@ function formDespesa(id,kid){
 /* ---------- pagar / reabrir / excluir ---------- */
 function pagar(t,id){
  const it=(t==='c'?DB.cobrancas:DB.despesas).find(x=>x.id==id);
+ if(t==='c'&&typeof recebiForm==='function'){recebiForm(it.moradorId,[it.id]);return}
  openForm('Registrar pagamento',[{k:'pagoEm',l:'Data do pagamento',t:'date'},{k:'forma',l:'Forma',t:'select',o:['Pix','Dinheiro','Transferência','Boleto','Cartão']}],{pagoEm:today(),forma:'Pix'},o=>{it.pagoEm=o.pagoEm;it.forma=o.forma;save()});
 }
 function reabrir(t,id){const it=(t==='c'?DB.cobrancas:DB.despesas).find(x=>x.id==id);it.pagoEm='';it.forma='';save();render()}

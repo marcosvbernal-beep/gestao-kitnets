@@ -7,8 +7,10 @@ function abertasDe(mid) { return DB.cobrancas.filter(c => c.moradorId == mid && 
 function buildMsg(m, tipo) {
   const cs = abertasDe(m.id); if (!cs.length) return null;
   const prox = cs[0];
-  const lista = cs.map(c => `• ${c.tipo}${c.desc ? ' - ' + c.desc : ''}${c.comp ? ' (' + nomeMes(c.comp) + ')' : ''}: ${fmtM(c.valor)} — venc. ${fmtD(c.venc)}${c.venc < today() ? ' (VENCIDO)' : ''}`).join('\n');
-  const tot = sum(cs, c => c.valor), pix = typeof pixBloco === 'function' ? pixBloco(tot, 'M' + m.id) : '';
+  let lista = cs.map(c => `• ${c.tipo}${c.desc ? ' - ' + c.desc : ''}${c.comp ? ' (' + nomeMes(c.comp) + ')' : ''}: ${fmtM(c.valor)} — venc. ${fmtD(c.venc)}${c.venc < today() ? ' (VENCIDO)' : ''}`).join('\n');
+  const enc = sum(cs, c => encargosDe(c).total);
+  if (enc > 0) lista += `\n• Multa e juros por atraso (${Number(DB.config.multa) || 0}% + ${Number(DB.config.jurosMes) || 0}% ao mês): ${fmtM(enc)}`;
+  const tot = sum(cs, c => c.valor) + enc, pix = typeof pixBloco === 'function' ? pixBloco(tot, 'M' + m.id) : '';
   const tpl = DB.templates[tipo], tem = /\{pix\}/.test(tpl);
   const txt = fill(tpl, { nome: m.nome.split(' ')[0], kitnet: kn(m.kitnetId), valor: fmtM(prox.valor), vencimento: fmtD(prox.venc), lista, total: fmtM(tot), pix: pix.trim() });
   return tem ? txt : txt + pix;
@@ -36,7 +38,7 @@ function devedores() {
     const cs = abertasDe(m.id); if (!cs.length) return null;
     const venc = cs.filter(c => c.venc < today());
     const dias = venc.length ? Math.floor((new Date(today()) - new Date(venc[0].venc)) / 864e5) : 0;
-    return { m, cs, atr: venc.length > 0, dias, tot: sum(cs, c => c.valor), totAtr: sum(venc, c => c.valor), prox: cs[0].venc };
+    return { m, cs, atr: venc.length > 0, dias, enc: sum(cs, c => encargosDe(c).total), tot: sum(cs, c => c.valor), totAtr: sum(venc, c => c.valor), prox: cs[0].venc };
   }).filter(Boolean).sort((a, b) => (b.atr - a.atr) || (b.dias - a.dias) || a.prox.localeCompare(b.prox));
 }
 
@@ -48,9 +50,9 @@ function cobrancasView() {
     const sit = x.atr ? `<span class="tag t-atrasado">atrasado ${x.dias} dia(s)</span>` : `<span class="tag t-aberto">vence ${fmtD(x.prox)}</span>`;
     return `<tr><td>${esc(kn(x.m.kitnetId))}</td>
  <td><b>${esc(x.m.nome)}</b>${x.m.tel ? '<div class="mut">' + esc(x.m.tel) + '</div>' : '<div class="red">sem WhatsApp cadastrado</div>'}</td>
- <td>${itens}</td><td>${sit}</td><td class="r"><b>${fmtM(x.tot)}</b></td>
+ <td>${itens}</td><td>${sit}</td><td class="r"><b>${fmtM(x.tot)}</b>${x.enc ? `<div class="red" style="font-size:12px">+ ${fmtM(x.enc)} multa/juros</div>` : ''}</td>
  <td>${x.m.ultimaMsg ? fmtD(x.m.ultimaMsg) : '<span class="mut">—</span>'}</td>
- <td style="white-space:nowrap"><button class="sm ${x.atr ? 'ghost' : 'wa'}" onclick="previewMsg(${x.m.id},'lembrete')">📲 Lembrar</button> <button class="sm ${x.atr ? 'bad' : 'ghost'}" onclick="previewMsg(${x.m.id},'cobranca')">📲 Cobrar</button> <button class="sm ghost" onclick="go('kitnet',${x.m.kitnetId})">Relatório</button>${x.atr ? ` <button class="sm ghost" onclick="acordoForm(${x.m.id})">🤝 Acordo</button>` : ''}</td></tr>`;
+ <td style="white-space:nowrap"><button class="sm ${x.atr ? 'ghost' : 'wa'}" onclick="previewMsg(${x.m.id},'lembrete')">📲 Lembrar</button> <button class="sm ${x.atr ? 'bad' : 'ghost'}" onclick="previewMsg(${x.m.id},'cobranca')">📲 Cobrar</button> <button class="sm ok" onclick="recebiForm(${x.m.id})">✔ Recebi</button> <button class="sm ghost" onclick="go('kitnet',${x.m.kitnetId})">Relatório</button>${x.atr ? ` <button class="sm ghost" onclick="acordoForm(${x.m.id})">🤝 Acordo</button>` : ''}</td></tr>`;
   }).join('');
 
   const cs = DB.cobrancas.filter(c => (!S.mes || (c.comp || c.venc.slice(0, 7)) === S.mes) && (!S.kf || c.kitnetId == S.kf) && (S.status === 'todos' || stCob(c) === S.status)).sort((a, b) => a.kitnetId - b.kitnetId || a.venc.localeCompare(b.venc));
