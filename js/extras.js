@@ -93,21 +93,21 @@ function relatorioView() {
   const meses = []; for (let i = 1; i <= 12; i++) {
     const mes = mm(i);
     const cobr = DB.cobrancas.filter(c => (c.comp || c.venc).slice(0, 7) === mes);
-    const rec = sum(DB.cobrancas.filter(c => c.pagoEm && c.pagoEm.slice(0, 7) === mes), c => c.valor);
+    const rec = sum(DB.cobrancas.filter(c => c.pagoEm && c.forma !== 'Renegociado' && c.pagoEm.slice(0, 7) === mes), c => c.valor);
     const desp = sum(DB.despesas.filter(d => d.pagoEm && d.pagoEm.slice(0, 7) === mes), d => d.valor);
     const inad = sum(DB.cobrancas.filter(c => !c.pagoEm && c.venc.slice(0, 7) === mes && c.venc < today()), c => c.valor);
     meses.push({ mes, cobrado: sum(cobr, c => c.valor), rec, desp, res: rec - desp, inad });
   }
   const tot = meses.reduce((t, x) => ({ cobrado: t.cobrado + x.cobrado, rec: t.rec + x.rec, desp: t.desp + x.desp, res: t.res + x.res, inad: t.inad + x.inad }), { cobrado: 0, rec: 0, desp: 0, res: 0, inad: 0 });
   const porK = DB.kitnets.concat([{ id: 0, nome: 'Geral (prédio)' }]).map(k => {
-    const rec = sum(DB.cobrancas.filter(c => c.kitnetId == k.id && c.pagoEm && c.pagoEm.slice(0, 4) === y), c => c.valor);
+    const rec = sum(DB.cobrancas.filter(c => c.kitnetId == k.id && c.pagoEm && c.forma !== 'Renegociado' && c.pagoEm.slice(0, 4) === y), c => c.valor);
     const desp = sum(DB.despesas.filter(d => d.kitnetId == k.id && d.pagoEm && d.pagoEm.slice(0, 4) === y), d => d.valor);
     const ab = sum(DB.cobrancas.filter(c => c.kitnetId == k.id && !c.pagoEm && c.venc.slice(0, 4) === y), c => c.valor);
     return { nome: k.nome, rec, desp, res: rec - desp, ab };
   }).filter(r => r.rec || r.desp || r.ab);
   window._rel = { meses, porK, y };
   return `<h2>Relatório financeiro</h2>
- <div class="bar"><label>Ano <select onchange="S.ry=this.value;render()">${anos.map(a => `<option ${a === y ? 'selected' : ''}>${a}</option>`).join('')}</select></label><button class="ghost" onclick="relatorioCSV()">Exportar para Excel (CSV)</button></div>
+ <div class="bar"><label>Ano <select onchange="S.ry=this.value;render()">${anos.map(a => `<option ${a === y ? 'selected' : ''}>${a}</option>`).join('')}</select></label><button class="ghost" onclick="relatorioCSV()">Exportar para Excel (CSV)</button><button class="ghost" onclick="go('ir')">📑 Relatório para o contador</button></div>
  <div class="cards"><div class="card"><div class="l">Recebido em ${y}</div><div class="n green">${fmtM(tot.rec)}</div></div><div class="card"><div class="l">Despesas pagas</div><div class="n">${fmtM(tot.desp)}</div></div><div class="card"><div class="l">Resultado (caixa)</div><div class="n ${tot.res < 0 ? 'red' : 'green'}">${fmtM(tot.res)}</div></div><div class="card"><div class="l">Inadimplência (vencido e não pago)</div><div class="n red">${fmtM(tot.inad)}</div></div></div>
  <h3>Mês a mês</h3><div class="wrap"><table><tr><th>Mês</th><th class="r">Cobrado</th><th class="r">Recebido</th><th class="r">Despesas pagas</th><th class="r">Resultado</th><th class="r">Em atraso</th></tr>
  ${meses.map(x => `<tr><td>${nomeMes(x.mes)}</td><td class="r">${fmtM(x.cobrado)}</td><td class="r">${fmtM(x.rec)}</td><td class="r">${fmtM(x.desp)}</td><td class="r ${x.res < 0 ? 'red' : ''}">${fmtM(x.res)}</td><td class="r ${x.inad ? 'red' : ''}">${fmtM(x.inad)}</td></tr>`).join('')}
