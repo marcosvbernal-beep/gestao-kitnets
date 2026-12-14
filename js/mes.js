@@ -97,7 +97,7 @@ function posFechamento(mes) {
 function zapIniciar(mes) { ZAP = { fila: listaAviso(mes).filter(m => m.tel).map(m => m.id), i: 0 }; zapMostrar(); }
 function zapMostrar() {
   if (ZAP.i >= ZAP.fila.length) { document.getElementById('modal').innerHTML = '<div class="ov"><div class="box"><h3 style="margin-top:0">🎉 Todos avisados!</h3><div class="row end"><button onclick="closeM()">Fechar</button></div></div></div>'; return; }
-  const m = mById(ZAP.fila[ZAP.i]), txt = buildMsg(m, 'lembrete');
+  const m = mById(ZAP.fila[ZAP.i]), txt = buildMsg(m, (ZAP.tipos || {})[m.id] || 'lembrete');
   if (txt === null) { ZAP.i++; zapMostrar(); return; }
   document.getElementById('modal').innerHTML = `<div class="ov"><div class="box"><h3 style="margin-top:0">Aviso ${ZAP.i + 1} de ${ZAP.fila.length}: ${esc(m.nome)} (${esc(kn(m.kitnetId))})</h3>
   <textarea id="msgtxt" rows="10">${esc(txt)}</textarea>
@@ -112,8 +112,9 @@ function zapEnviar() {
 
 /* ----- configurações ----- */
 function cfgSet(k, v) {
-  if (['diaFechar', 'diasAviso', 'multa', 'multaRescisoria', 'indice'].includes(k)) { v = parseFloat(String(v).replace(',', '.')); if (isNaN(v)) v = k === 'indice' ? '' : 0; }
+  if (['diaFechar', 'diasAviso', 'jurosMes', 'multa', 'multaRescisoria', 'indice'].includes(k)) { v = parseFloat(String(v).replace(',', '.')); if (isNaN(v)) v = k === 'indice' ? '' : 0; }
   if (k === 'diaFechar') v = Math.min(28, Math.max(1, Math.round(v) || 25));
+  if (k === 'encargosAuto') v = v !== 'nao';
   DB.config[k] = v; save(); render();
 }
 function configView() {
@@ -129,7 +130,7 @@ function configView() {
   ${ts.length ? '<ul style="margin:0 0 8px;padding-left:20px">' + ts.map(t => `<li><b>${esc(t.nome)}</b> — ${esc(CM_MODOS[t.modo])}, vence dia ${t.dia || 10}${t.ativo === false ? ' <span class="mut">(desativado)</span>' : ''}</li>`).join('') + '</ul>' : '<p class="mut">Nenhum tipo criado. Eles aparecem automaticamente no fechamento do mês.</p>'}
   <button onclick="cmTipos()">Gerenciar tipos de conta</button></div>
  <div class="card" style="margin-bottom:12px"><h3 style="margin-top:0">💰 Cobrança e reajuste</h3><div class="grid">
-  ${num('multa', 'Multa por atraso (%)', 'step="0.1"')}${num('multaRescisoria', 'Multa por saída antecipada (nº de aluguéis)', 'step="0.5"')}${num('indice', 'Último índice de reajuste usado (%)', 'step="0.01"')}</div></div>
+  ${num('multa', 'Multa por atraso (%)', 'step="0.1"')}${num('jurosMes', 'Juros por atraso (% ao mês)', 'step="0.1"')}<label>Somar multa e juros do aluguel atrasado nas mensagens<select onchange="cfgSet('encargosAuto',this.value)"><option value="sim" ${c.encargosAuto === false ? '' : 'selected'}>Sim, automaticamente</option><option value="nao" ${c.encargosAuto === false ? 'selected' : ''}>Não</option></select></label>${num('multaRescisoria', 'Multa por saída antecipada (nº de aluguéis)', 'step="0.5"')}${num('indice', 'Último índice de reajuste usado (%)', 'step="0.01"')}</div></div>
  <div class="card" style="margin-bottom:12px"><h3 style="margin-top:0">🏠 Locador e imóvel</h3>
   ${faltaLoc.length ? '<div class="warn">Faltam dados para contrato e recibo (nome, CPF, endereços, cidade).</div>' : '<p class="mut">Dados preenchidos: ' + esc(c.locNome) + '.</p>'}
   <button onclick="configForm()">Editar dados do locador e do imóvel</button></div>
