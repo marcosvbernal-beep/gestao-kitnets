@@ -1,0 +1,12 @@
+{
+  "appId": "br.gestao.kitnets",
+  "appName": "Gestao de Kitnets",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

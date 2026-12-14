@@ -1,0 +1,18 @@
+{
+  "name": "gestao-kitnets-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aplicativo Android da Gestão de Kitnets (mesma tela do programa, empacotada com Capacitor)",
+  "scripts": {
+    "preparar": "node preparar.js",
+    "sync": "node preparar.js && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/app-launcher": "^6.0.2",
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/filesystem": "^6.0.2",
+    "@capacitor/share": "^6.0.2"
+  }
+}
