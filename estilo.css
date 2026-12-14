@@ -32,7 +32,7 @@ label input,label select,label textarea{color:var(--tx);font-size:14px}
 .k{background:var(--card);border:1px solid var(--bd);border-left:5px solid #9aa5b1;border-radius:8px;padding:10px;cursor:pointer}
 .k.oc{border-left-color:var(--ok)}.k.at{border-left-color:var(--bad)}.k:hover{box-shadow:0 2px 8px #0002}
 .tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600}
-.t-pago{background:#d9f2e3;color:var(--ok)}.t-aberto{background:#fff1d6;color:var(--warn)}.t-atrasado{background:#fde0e0;color:var(--bad)}.t-vago{background:#e6eaef;color:var(--mut)}
+.t-pago{background:#d9f2e3;color:var(--ok)}.t-aberto{background:#fff1d6;color:var(--warn)}.t-atrasado{background:#fde0e0;color:var(--bad)}.t-renegociado{background:#e6eaef;color:var(--mut)}.t-vago{background:#e6eaef;color:var(--mut)}
 .ov{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:20px;z-index:10}
 .box{background:#fff;border-radius:10px;padding:16px;width:100%;max-width:720px}
 .row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}.end{justify-content:flex-end}

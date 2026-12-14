@@ -16,7 +16,7 @@ function normEndereco(t) {
   t = String(t || '').trim();
   if (!t) return '';
   if (!/^https?:\/\//i.test(t)) t = 'http://' + t;
-  if (!/:\d+(\/|$)/.test(t.replace(/^https?:\/\//i, ''))) t = t.replace(/\/+$/, '') + ':8765';
+  if (!/^https:/i.test(t) && !/:\d+(\/|$)/.test(t.replace(/^https?:\/\//i, ''))) t = t.replace(/\/+$/, '') + ':8765';
   return t.replace(/\/+$/, '');
 }
 const normCodigo = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -83,7 +83,9 @@ async function sincronizar(manual) {
 }
 
 async function salvarSy() {
-  const end = normEndereco(document.getElementById('sy_end').value);
+  let bruto = document.getElementById('sy_end').value; const lk = bruto.match(/[?&]c=([A-Za-z0-9-]+)/);
+  if (lk) { document.getElementById('sy_cod').value = lk[1]; bruto = bruto.split('?')[0].replace(/\/+$/, ''); document.getElementById('sy_end').value = bruto; }
+  const end = normEndereco(bruto);
   const cod = normCodigo(document.getElementById('sy_cod').value);
   const msg = document.getElementById('sy_msg');
   if (!end || cod.length !== 8) { msg.innerHTML = '<span class="red">Preencha o endereço do PC e o código de 8 letras/números.</span>'; return; }
@@ -115,7 +117,7 @@ function syncView() {
     : '<b>📵 Ainda não conectado ao PC.</b> Preencha abaixo, ou escaneie o QR code mostrado no programa do PC (tela "📱 Celular").'}</div>
  <h3>Dados da conexão</h3>
  <div class="grid">
-  <label class="full">Endereço do PC<input id="sy_end" value="${esc(SY.endereco || (SERVIDO_PELO_PC ? location.origin : ''))}" placeholder="http://192.168.0.10:8765" autocapitalize="off" autocorrect="off"></label>
+  <label class="full">Endereço do PC<input id="sy_end" value="${esc(SY.endereco || (SERVIDO_PELO_PC ? location.origin : ''))}" placeholder="http://192.168.0.10:8765 (ou cole o link com código)" autocapitalize="off" autocorrect="off"></label>
   <label class="full">Código de acesso<input id="sy_cod" value="${esc(fmtCodigo(SY.codigo))}" placeholder="XXXX-XXXX" autocapitalize="characters" autocorrect="off"></label>
  </div>
  <div class="bar" style="margin-top:10px"><button onclick="salvarSy()">${conectado ? 'Salvar e sincronizar agora' : 'Conectar'}</button>${conectado ? '<button class="ghost" onclick="sincronizar(true)">Sincronizar agora</button><button class="ghost bad" onclick="desconectarSy()">Desconectar</button>' : ''}</div>

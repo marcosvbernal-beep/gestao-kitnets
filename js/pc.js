@@ -65,7 +65,11 @@ async function celularCarregar() {
          <li>No celular: <button class="sm" onclick="window.api.abrirUrl('https://play.google.com/store/apps/details?id=com.tailscale.ipn')">Abrir na Play Store</button>, instale e entre com a <b>mesma conta</b>.</li>
          <li>Volte aqui e <button class="sm" onclick="celularCarregar()">Verificar de novo</button>. Vai aparecer um novo endereço (100.x.x.x) no passo 2.</li></ol>`, ts.length > 0);
 
-    h += passo(4, 'Aplicativo Android (APK)', `<p class="mut">Por enquanto o celular usa o navegador Chrome. Para abrir o programa com o PC desligado, use o endereço seguro (HTTPS) do passo 3. Um aplicativo instalável (APK) ainda será feito numa próxima atualização.</p>`, false);
+    h += passo(4, 'Aplicativo Android (APK) — recomendado', `<p>O aplicativo guarda os dados no celular, <b>abre sem internet e com o PC desligado</b>, e sincroniza com o PC quando ele estiver ligado. É a mesma tela do programa.</p>
+      <ol><li>Neste PC: <button class="sm" onclick="window.api.abrirUrl(APK_LINK)">Abrir a página de download</button> <button class="sm ghost" onclick="celCopiarApk()">Copiar o link</button> (envie o link para o seu celular, por exemplo pelo WhatsApp).</li>
+      <li>No celular, abra o link e baixe o arquivo <b>app-debug.apk</b>. Quando o Android perguntar, permita <b>instalar apps desta fonte</b> e toque em <b>Instalar</b>.</li>
+      <li>Abra o aplicativo <b>Kitnets</b>. Na tela de sincronização, cole o <b>link com código</b> (botão "Copiar link com código" no passo 2) e toque em <b>Conectar</b>. Ou digite o endereço do PC e o código <code>${esc(cod)}</code>.</li></ol>
+      <p class="mut">Se a página não tiver o arquivo ainda, o APK precisa ser gerado uma vez (veja a pasta android-app, arquivo LEIA-ME). Sem o aplicativo, o Chrome do celular também funciona usando o QR code do passo 2.</p>`, false);
 
     h += passo(5, 'Segurança e última sincronização', `
       <p>Última sincronização de um celular: <b>${info.ultimaSyncCel ? esc(fmtDT(info.ultimaSyncCel)) : 'nenhuma ainda'}</b></p>
@@ -81,6 +85,8 @@ async function celularCarregar() {
   }
 }
 
+const APK_LINK = 'https://github.com/marcosvbernal-beep/gestao-kitnets/releases/tag/apk-android';
+function celCopiarApk() { window.api.copy(APK_LINK); alert('Link copiado!'); }
 async function celLigar(on) {
   const r = await window.api.srvLigar(on);
   if (on && r && !r.ok) alert(r.erro || 'Não consegui ligar o servidor.');

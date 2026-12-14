@@ -123,9 +123,9 @@ function configForm() {
     { k: 'locNome', l: 'Seu nome completo (locador)', full: 1 }, { k: 'locNacionalidade', l: 'Nacionalidade' }, { k: 'locEstadoCivil', l: 'Estado civil' },
     { k: 'locProfissao', l: 'Profissão' }, { k: 'locRg', l: 'RG' }, { k: 'locCpf', l: 'CPF' },
     { k: 'locEndereco', l: 'Seu endereço completo', full: 1 }, { k: 'imovelEndereco', l: 'Endereço do imóvel (onde ficam as kitnets)', full: 1 },
-    { k: 'cidade', l: 'Cidade/UF do foro e da assinatura (ex.: São Paulo/SP)' }, { k: 'pix', l: 'Chave Pix para receber (opcional)' },
+    { k: 'cidade', l: 'Cidade/UF do foro e da assinatura (ex.: São Paulo/SP)' }, { k: 'pix', l: 'Chave Pix para receber (opcional)' }, { k: 'pixTipo', l: 'Tipo da chave Pix', t: 'select', o: [['auto', 'Detectar sozinho'], ['cpf', 'CPF'], ['cnpj', 'CNPJ'], ['tel', 'Telefone'], ['email', 'E-mail'], ['aleatoria', 'Chave aleatória']] }, { k: 'pixNome', l: 'Nome do recebedor no Pix (se for diferente do seu)' }, { k: 'pixCopia', l: 'Mandar o Pix copia e cola com o valor nas mensagens?', t: 'select', o: [['sim', 'Sim'], ['nao', 'Só a chave']] },
     { k: 'multa', l: 'Multa por atraso (%)', t: 'number' }, { k: 'multaRescisoria', l: 'Multa por saída antecipada (nº de aluguéis)', t: 'number' }
-  ], DB.config, o => { Object.assign(DB.config, o); save(); });
+  ], Object.assign({}, DB.config, { pixTipo: DB.config.pixTipo || 'auto', pixCopia: DB.config.pixCopia === false ? 'nao' : 'sim' }), o => { o.pixCopia = o.pixCopia !== 'nao'; Object.assign(DB.config, o); save(); });
 }
 function salvarModelo() { DB.templates.contrato = document.getElementById('tplc').value; save(); alert('Modelo salvo. Os próximos contratos usarão este texto.'); }
 function restaurarModelo() { if (confirm('Voltar o modelo do contrato ao texto original? Suas alterações no modelo serão perdidas.')) { DB.templates.contrato = CONTRATO_TPL; save(); render(); } }

@@ -322,7 +322,7 @@ ipcMain.handle('srv:qr', async (e, texto) => {
   if (!QRCode) return null;
   try { return await QRCode.toDataURL(String(texto), { margin: 1, width: 260 }); } catch (err) { return null; }
 });
-const HOSTS_OK = ['tailscale.com', 'login.tailscale.com', 'play.google.com', 'www.google.com', 'google.com', 'drive.google.com', 'support.google.com'];
+const HOSTS_OK = ['tailscale.com', 'github.com', 'login.tailscale.com', 'play.google.com', 'www.google.com', 'google.com', 'drive.google.com', 'support.google.com'];
 ipcMain.handle('abrir:url', async (e, u) => {
   try {
     const x = new URL(String(u));

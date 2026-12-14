@@ -1,0 +1,17 @@
+APLICATIVO ANDROID (APK) — como funciona
+
+O aplicativo usa exatamente a mesma tela do programa do computador (pasta js/ e index.html),
+empacotada com Capacitor. Ele guarda os dados no celular, abre sem internet e sem o PC ligado,
+e sincroniza com o PC quando o servidor do programa estiver ligado (mesmo Wi-Fi ou Tailscale).
+
+Quem gera o APK é o GitHub (arquivo apk.yml deste diretório):
+1. No GitHub, abra o repositório > Actions > "New workflow" > "set up a workflow yourself".
+2. Cole o conteúdo de android-app/apk.yml, nomeie como apk.yml e salve (commit).
+3. Em Actions > "Gerar APK Android" > "Run workflow". Em uns 5 a 8 minutos o arquivo
+   app-debug.apk aparece em Releases > "Aplicativo Android (APK)".
+4. No celular, abra essa página, baixe o APK e instale (o Android pede para permitir
+   instalar de fonte desconhecida só desta vez).
+Depois disso, a cada atualização do programa o APK é gerado de novo sozinho.
+
+Obs.: é um APK "debug" (assinado automaticamente pelo Android Studio/Gradle), próprio para uso
+pessoal; não serve para publicar na Play Store.
