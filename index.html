@@ -12,22 +12,27 @@
 <header class="noprint">
   <h1>🏠 Gestão de Kitnets</h1>
   <span id="chip" class="chip" style="display:none"></span>
+  <input id="busca" class="busca" type="search" placeholder="🔍 Buscar morador, kitnet ou telefone  ( / )" autocomplete="off" oninput="buscar(this.value)" onkeydown="buscaTecla(event)" onfocus="buscar(this.value)">
+  <div id="buscares" class="buscares"></div>
   <nav>
     <button data-v="painel" onclick="go('painel')">Painel</button>
     <button data-v="kitnets" onclick="go('kitnets')">Kitnets</button>
     <button data-v="moradores" onclick="go('moradores')">Moradores</button>
-    <button data-v="cobrancas" onclick="go('cobrancas')">Cobranças e mensagens</button>
-    <button data-v="despesas" onclick="go('despesas')">Despesas e consertos</button>
+    <button data-v="cobrancas" onclick="go('cobrancas')">Cobranças</button>
+    <button data-v="despesas" onclick="go('despesas')">Despesas</button>
     <button data-v="docs" onclick="go('docs')">Documentos</button>
+    <button data-v="relatorio" onclick="go('relatorio')">Relatório</button>
+    <button id="nav-mais" onclick="maisToggle(event)">Mais ▾</button>
+  </nav>
+  <div id="maisbox" class="maisbox">
     <button data-v="manutencao" onclick="go('manutencao')">🔧 Manutenção</button>
     <button data-v="interessados" onclick="go('interessados')">👥 Interessados</button>
-    <button data-v="relatorio" onclick="go('relatorio')">Relatório</button>
-    <button data-v="contratos" onclick="go('contratos')">Contratos</button>
-    <button data-v="backup" onclick="go('backup')">Dados e backup</button>
+    <button data-v="contratos" onclick="go('contratos')">📄 Contratos</button>
     <button data-v="config" onclick="go('config')">⚙️ Configurações</button>
+    <button data-v="backup" onclick="go('backup')">💾 Dados e backup</button>
     <button data-v="celular" id="nav-cel" style="display:none" onclick="go('celular')">📱 Celular</button>
     <button data-v="sync" id="nav-sync" style="display:none" onclick="go('sync')">🔄 Sincronização</button>
-  </nav>
+  </div>
 </header>
 <main id="app"></main>
 <div id="modal"></div>
@@ -46,6 +51,8 @@
 <script src="js/sync.js"></script>
 <script src="js/pc.js"></script>
 <script src="js/apk.js"></script>
+<script src="js/busca.js"></script>
+<script src="js/rotina.js"></script>
 <script>render();</script>
 </body>
 </html>

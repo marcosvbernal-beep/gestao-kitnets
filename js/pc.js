@@ -30,7 +30,7 @@ async function celularCarregar() {
   const rede = info.ips.filter(i => i.tipo === 'rede'), ts = info.ips.filter(i => i.tipo === 'tailscale');
   let tsi = { dns: '', https: false };
   try { tsi = await window.api.tsInfo(); } catch (e) { /* sem tailscale */ }
-  const opcoes = (tsi.https && tsi.dns ? [{ ip: tsi.dns, tipo: 'https', nome: 'Tailscale HTTPS' }] : []).concat(rede, ts);
+  const opcoes = rede.concat(ts, tsi.https && tsi.dns ? [{ ip: tsi.dns, tipo: 'https', nome: 'Tailscale HTTPS' }] : []);
   if (!S.celIp || !opcoes.some(i => i.ip === S.celIp)) S.celIp = (opcoes[0] || {}).ip || '';
   const sel = opcoes.find(i => i.ip === S.celIp);
   const base = !sel ? '' : (sel.tipo === 'https' ? `https://${sel.ip}` : `http://${sel.ip}:${info.porta}`);
@@ -46,35 +46,33 @@ async function celularCarregar() {
     <p class="mut">Na primeira vez o Windows mostra um aviso de segurança (Firewall). Clique em <b>Permitir acesso</b> (marque "Redes particulares"). O PC precisa estar ligado e com este programa aberto para sincronizar.</p>`, on);
 
   if (on) {
-    h += passo(2, 'Conectar o celular (mesmo Wi-Fi do PC)', `
-      ${opcoes.length > 1 ? `<label>Endereço do PC<select onchange="S.celIp=this.value;celularCarregar()">${opcoes.map(i => `<option value="${esc(i.ip)}" ${i.ip === S.celIp ? 'selected' : ''}>${esc(i.ip)} — ${i.tipo === 'https' ? 'endereço seguro (HTTPS) — abre mesmo com o PC desligado' : i.tipo === 'tailscale' ? 'Tailscale (fora de casa)' : 'rede de casa (' + esc(i.nome) + ')'}</option>`).join('')}</select></label>` : ''}
+    h += passo(2, 'Instalar o aplicativo no celular', `<p>O aplicativo guarda os dados no celular, <b>abre sem internet e com o PC desligado</b>, e sincroniza quando o PC estiver ligado.</p>
+      <ol><li>Neste PC: <button class="sm" onclick="window.api.abrirUrl(APK_LINK)">Abrir a página de download</button> <button class="sm ghost" onclick="celCopiarApk()">Copiar o link</button> e envie o link para o seu celular (pelo WhatsApp, por exemplo).</li>
+      <li>No celular, abra o link, baixe o <b>app-debug.apk</b> e toque em <b>Instalar</b> (o Android pede para permitir esta fonte uma vez).</li></ol>`, false);
+
+    h += passo(3, 'Conectar o celular ao PC', `
+      ${opcoes.length > 1 ? `<label>Como o celular encontra o PC<select onchange="S.celIp=this.value;celularCarregar()">${opcoes.map(i => `<option value="${esc(i.ip)}" ${i.ip === S.celIp ? 'selected' : ''}>${i.tipo === 'rede' ? 'No Wi-Fi de casa — ' : i.tipo === 'tailscale' ? 'Fora de casa (Tailscale) — ' : 'Endereço seguro — '}${esc(i.ip)}</option>`).join('')}</select></label>` : ''}
       ${base ? `<div class="pair"><div id="qrbox" class="qr">…</div><div>
-        <p><b>1.</b> Conecte o celular no <b>mesmo Wi-Fi</b> do PC.<br><b>2.</b> Abra a <b>câmera</b> do celular e aponte para o QR code ao lado (ou digite no Chrome do celular o endereço abaixo).<br><b>3.</b> Vai abrir o programa já conectado. No Chrome toque em <b>⋮ → Adicionar à tela inicial</b> para ter um ícone.</p>
+        <p>Abra o aplicativo <b>Kitnets</b> no celular (no mesmo Wi-Fi do PC), cole o link abaixo e toque em <b>Conectar</b>.</p>
         <p>Endereço: <code>${esc(base)}</code><br>Código de acesso: <code class="big">${esc(cod)}</code></p>
-        <div class="bar"><button class="ghost" onclick="celCopiar(1)">Copiar link com código</button><button class="ghost" onclick="celCopiar(2)">Copiar só o endereço</button></div></div></div>`
+        <div class="bar"><button onclick="celCopiar(1)">Copiar link com código</button><button class="ghost" onclick="celCopiar(2)">Copiar só o endereço</button></div>
+        <p class="mut">O QR code abre o programa no Chrome do celular, caso prefira não instalar o aplicativo.</p></div></div>`
         : '<div class="warn">Não encontrei a rede deste PC. Conecte o PC ao Wi-Fi ou cabo de rede e abra esta tela de novo.</div>'}
-      <p class="mut">Se não abrir no celular: confira o Wi-Fi, o aviso do Firewall (passo 1) e se o endereço começa com os mesmos números do Wi-Fi.</p>`, !!info.ultimaSyncCel);
+      <p class="mut">Se não conectar: confira se o celular está no mesmo Wi-Fi e se clicou em <b>Permitir acesso</b> no aviso do Firewall do Windows (passo 1).</p>`, !!info.ultimaSyncCel);
 
-    h += passo(3, 'Usar fora de casa (opcional) — Tailscale', ts.length
-      ? `<p>✅ Tailscale detectado neste PC. Escolha o endereço <b>${esc(ts[0].ip)}</b> no passo 2 e conecte o celular de novo. No celular o Tailscale também precisa estar instalado e ligado, com a mesma conta.</p>
-         <div class="card" style="background:#f7fafd"><b>🌐 Abrir o programa no celular mesmo com o PC desligado (HTTPS)</b>
-         <p class="mut">Com o endereço seguro do Tailscale, o celular guarda o programa no Chrome e ele abre até com o PC desligado ou fechado. As alterações ficam salvas no celular e sincronizam quando o PC voltar.</p>
-         ${tsi.https ? `<p>✅ Ativado: <code>https://${esc(tsi.dns)}</code></p><div class="bar"><button class="ghost" onclick="celHttps(false)">Desativar</button></div>` : `<ol><li>No site do Tailscale, em <b>DNS</b>, ligue <b>MagicDNS</b> e <b>HTTPS Certificates</b>. <button class="sm" onclick="window.api.abrirUrl('https://login.tailscale.com/admin/dns')">Abrir</button></li><li>Depois clique: <button class="sm" onclick="celHttps(true)">Ativar endereço seguro</button></li><li>No passo 2, escolha o endereço "HTTPS", escaneie o QR de novo no celular e, no Chrome, toque em <b>⋮ → Instalar app</b> (ou Adicionar à tela inicial).</li></ol>`}</div>`
-      : `<p class="mut">Sem isso o celular só sincroniza com o PC dentro do mesmo Wi-Fi. O Tailscale é gratuito, cria uma "rede privada" entre seus aparelhos e não abre o seu PC para a internet.</p>
-         <ol><li>No PC: <button class="sm" onclick="window.api.abrirUrl('https://tailscale.com/download')">Baixar Tailscale</button>, instale e entre com uma conta (Google serve).</li>
-         <li>No celular: <button class="sm" onclick="window.api.abrirUrl('https://play.google.com/store/apps/details?id=com.tailscale.ipn')">Abrir na Play Store</button>, instale e entre com a <b>mesma conta</b>.</li>
-         <li>Volte aqui e <button class="sm" onclick="celularCarregar()">Verificar de novo</button>. Vai aparecer um novo endereço (100.x.x.x) no passo 2.</li></ol>`, ts.length > 0);
-
-    h += passo(4, 'Aplicativo Android (APK) — recomendado', `<p>O aplicativo guarda os dados no celular, <b>abre sem internet e com o PC desligado</b>, e sincroniza com o PC quando ele estiver ligado. É a mesma tela do programa.</p>
-      <ol><li>Neste PC: <button class="sm" onclick="window.api.abrirUrl(APK_LINK)">Abrir a página de download</button> <button class="sm ghost" onclick="celCopiarApk()">Copiar o link</button> (envie o link para o seu celular, por exemplo pelo WhatsApp).</li>
-      <li>No celular, abra o link e baixe o arquivo <b>app-debug.apk</b>. Quando o Android perguntar, permita <b>instalar apps desta fonte</b> e toque em <b>Instalar</b>.</li>
-      <li>Abra o aplicativo <b>Kitnets</b>. Na tela de sincronização, cole o <b>link com código</b> (botão "Copiar link com código" no passo 2) e toque em <b>Conectar</b>. Ou digite o endereço do PC e o código <code>${esc(cod)}</code>.</li></ol>
-      <p class="mut">Se a página não tiver o arquivo ainda, o APK precisa ser gerado uma vez (veja a pasta android-app, arquivo LEIA-ME). Sem o aplicativo, o Chrome do celular também funciona usando o QR code do passo 2.</p>`, false);
-
-    h += passo(5, 'Segurança e última sincronização', `
+    h += `<details class="card" style="margin-top:10px"><summary><b>🌍 Sincronizar fora de casa (opcional)</b></summary>
+      <p class="mut">Sem isso o aplicativo funciona normalmente em qualquer lugar e sincroniza quando você chega em casa com o PC ligado. Para sincronizar de fora, use o Tailscale (gratuito): ele cria uma rede privada só entre os seus aparelhos.</p>
+      ${ts.length ? `<p>✅ Tailscale detectado neste PC. No passo 3, escolha <b>Fora de casa (Tailscale)</b>. O celular também precisa do Tailscale instalado e ligado, com a mesma conta.</p>`
+        : `<ol><li>No PC: <button class="sm" onclick="window.api.abrirUrl('https://tailscale.com/download')">Baixar Tailscale</button>, instale e entre com uma conta.</li>
+           <li>No celular: <button class="sm" onclick="window.api.abrirUrl('https://play.google.com/store/apps/details?id=com.tailscale.ipn')">Abrir na Play Store</button>, instale e entre com a <b>mesma conta</b>.</li>
+           <li><button class="sm" onclick="celularCarregar()">Verificar de novo</button> e escolha a opção "Fora de casa" no passo 3.</li></ol>`}
+      ${tsi.https ? `<p class="mut">O endereço seguro (HTTPS) está ligado, mas não é mais necessário com o aplicativo. <button class="sm ghost" onclick="celHttps(false)">Desativar</button></p>` : ''}
+    </details>
+    <details class="card" style="margin-top:10px"><summary><b>🔒 Segurança</b></summary>
       <p>Última sincronização de um celular: <b>${info.ultimaSyncCel ? esc(fmtDT(info.ultimaSyncCel)) : 'nenhuma ainda'}</b></p>
       <div class="bar"><button class="ghost bad" onclick="celNovoCodigo()">Gerar novo código</button></div>
-      <p class="mut">Perdeu o celular ou quer tirar o acesso dele? Gere um novo código: os celulares conectados deixam de sincronizar até digitarem o novo. Não abra portas no roteador para este programa.</p>`, false);
+      <p class="mut">Perdeu o celular ou quer tirar o acesso dele? Gere um novo código: os celulares conectados deixam de sincronizar até digitarem o novo. Não abra portas no roteador para este programa.</p>
+    </details>`;
   }
   raiz.innerHTML = h;
   if (on && link) {

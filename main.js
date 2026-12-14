@@ -361,7 +361,7 @@ function iniciarAtualizacao() {
       defaultId: 0,
       cancelId: 1
     });
-    if (r === 0) autoUpdater.quitAndInstall();
+    if (r === 0) autoUpdater.quitAndInstall(true, true);
   });
   const verificar = () => { try { autoUpdater.checkForUpdates().catch(() => {}); } catch (e) { /* ignora */ } };
   setTimeout(verificar, 8000);

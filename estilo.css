@@ -6,6 +6,12 @@ header h1{font-size:17px;margin:0 12px 0 0}
 nav{display:flex;flex-wrap:wrap;gap:6px}
 nav button{background:transparent;color:#cfd8e3;border:0;padding:8px 12px;border-radius:6px;cursor:pointer;font-size:14px}
 nav button.on,nav button:hover{background:#1e3a5f;color:#fff}
+header{position:relative}
+.busca{flex:1;min-width:180px;max-width:340px;background:#1e3a5f;border:1px solid #2c4a72;color:#fff;padding:8px 10px;border-radius:6px;font-size:14px}.busca::placeholder{color:#9fb3c8}
+.buscares{display:none;position:absolute;z-index:30;top:100%;left:16px;right:16px;max-width:520px;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:8px;box-shadow:0 8px 24px #0003;overflow:hidden}.buscares.on{display:block}
+.buscares div{padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--bd)}.buscares div:hover,.buscares div.sel{background:#eaf2fb}.buscares small{color:var(--mut)}
+.maisbox{display:none;position:absolute;z-index:30;top:100%;right:16px;min-width:200px;background:#12263f;border:1px solid #2c4a72;border-radius:8px;padding:6px;box-shadow:0 8px 24px #0005}
+body.maisopen .maisbox{display:block}.maisbox button{display:block;width:100%;text-align:left;background:transparent;color:#cfd8e3;border:0;padding:10px 12px;border-radius:6px;cursor:pointer;font-size:14px}.maisbox button.on,.maisbox button:hover{background:#1e3a5f;color:#fff}
 main{padding:16px;max-width:1250px;margin:0 auto}
 h2{margin:4px 0 14px;font-size:20px}h3{margin:18px 0 8px;font-size:16px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
@@ -108,3 +114,4 @@ button.mesbtn{font-size:17px;padding:14px 22px;font-weight:700;background:var(--
 button.mesbtn.ghost{background:#fff;color:var(--ok);border:2px solid var(--ok)}
 .hojec{margin-bottom:12px}.hj{padding:7px 4px;border-top:1px solid var(--bd);cursor:pointer}.hj:first-of-type{margin-top:8px}.hj:hover{background:#f4f8fc}
 @media(max-width:700px){button.mesbtn{width:100%}}
+body.trav .busca,body.trav nav,body.trav .maisbox{display:none}
