@@ -1,7 +1,7 @@
 {
   "name": "gestao-kitnets",
   "productName": "Gestao de Kitnets",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Gestão de Kitnets",
   "main": "main.js",
   "author": "marcosvbernal-beep",
@@ -37,8 +37,8 @@
       "signAndEditExecutable": false
     },
     "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
+      "oneClick": true,
+      "perMachine": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "deleteAppDataOnUninstall": false
